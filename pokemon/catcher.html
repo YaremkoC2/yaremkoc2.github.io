@@ -8,27 +8,72 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <h1>Pokémon Catcher</h1>
-  <p>
-    Level: <span id="level">1</span> | 
-    Money: $<span id="money">0</span>
-  </p>
+  <header>
+    <h1>Pokémon Catcher</h1>
+    <div class="stats">
+      <span>Level <b id="level">1</b></span>
+      <span>$<b id="money">0</b></span>
+      <span>Pokédex <b id="dex-count">0</b> / <b id="dex-total">?</b></span>
+    </div>
+    <div class="xp">
+      <progress id="xpBar" value="0" max="100"></progress>
+      <span id="xpText">0 / 100</span>
+    </div>
+    <small id="pool-info"></small>
+  </header>
 
-  <div>
-    <label for="xpBar">XP:</label>
-    <progress id="xpBar" value="0" max="100"></progress>
-    <span id="xpText">0 / 100</span>
+  <main>
+    <section class="panel play">
+      <div id="encounter" class="empty" title="Click (or press Space) to throw">
+        <h3 id="encounter-name">Searching the tall grass…</h3>
+        <div class="stage">
+          <div id="ring"></div>
+          <img id="encounter-sprite" src="" alt="">
+          <img id="thrown-ball" src="" alt="">
+          <div id="grade"></div>
+        </div>
+        <progress id="flee-bar" value="0" max="1" title="Time before it wanders off"></progress>
+        <small id="encounter-rate"></small>
+      </div>
+
+      <div id="ball-buttons"></div>
+      <small class="hint">Click the Pokémon or press <kbd>Space</kbd> to throw · <kbd>1</kbd>–<kbd>4</kbd> pick a ball · smaller ring = bigger bonus</small>
+
+      <div class="machines">
+        <div class="machine">
+          <label><input type="checkbox" id="auto-toggle" checked> Auto-thrower <small id="auto-rate"></small></label>
+          <progress id="auto-bar" value="0" max="1"></progress>
+        </div>
+        <div class="machine">
+          <label>Ball maker <small id="maker-rate"></small></label>
+          <progress id="maker-bar" value="0" max="1"></progress>
+        </div>
+      </div>
+
+      <h2>Log</h2>
+      <ul id="log"></ul>
+    </section>
+
+    <section class="panel shop">
+      <h2>Poké Mart</h2>
+      <div id="shop-balls"></div>
+      <h2>Upgrades</h2>
+      <div id="shop-upgrades"></div>
+      <button id="reset-btn" class="reset">Reset game</button>
+    </section>
+
+    <section class="panel dex">
+      <h2>Collection</h2>
+      <ul id="collection"></ul>
+    </section>
+  </main>
+
+  <div id="offline-modal" class="modal" hidden>
+    <div class="modal-card">
+      <h2>While you were away…</h2>
+      <div id="offline-body"></div>
+      <button id="offline-close">Nice!</button>
+    </div>
   </div>
-
-  <div id="pokemon"></div>
-
-  <h2>Throw a Ball</h2>
-  <div id="ball-buttons"></div>
-
-  <h2>Poké Mart</h2>
-  <div id="store"></div>
-
-  <h2>Collection</h2>
-  <ul id="collection"></ul>
 </body>
 </html>

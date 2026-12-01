@@ -1,255 +1,623 @@
-let pokemonList = [];
-let currentPokemon = null;
-let balls = { pokeball: 5, greatball: 0, ultraball: 0, masterball: 0 };
-let money = 1000;
-let ballData = {};
-const collection = {};
+// ===================== Pokémon Catcher — idle edition =====================
+// Active play: click the Pokémon to throw your selected ball. Time it with the
+// shrinking ring for a bonus. Passive play: the auto-thrower lobs Poké Balls on
+// a timer, the ball maker produces Poké Balls, and progress continues (at a
+// reduced rate) while you're away.
 
-let player = {
-    level: 1,
-    xp: 0,
-    xpNeeded: 100
+const SAVE_KEY = "pokemonIdleSave_v1";
+const SPRITE_BASE = "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/";
+
+const BALLS = {
+    pokeball:   { name: "Poké Ball",   sprite: SPRITE_BASE + "poke-ball.png",   mult: 1.0, price: 10 },
+    greatball:  { name: "Great Ball",  sprite: SPRITE_BASE + "great-ball.png",  mult: 1.5, price: 40 },
+    ultraball:  { name: "Ultra Ball",  sprite: SPRITE_BASE + "ultra-ball.png",  mult: 2.0, price: 100 },
+    masterball: { name: "Master Ball", sprite: SPRITE_BASE + "master-ball.png", mult: Infinity, price: 10000 },
+};
+const BALL_ORDER = ["pokeball", "greatball", "ultraball", "masterball"];
+
+const UPGRADES = {
+    auto:  { name: "Auto-thrower", desc: "Throws Poké Balls faster", base: 50,   growth: 1.6, max: 25 },
+    maker: { name: "Ball maker",   desc: "Makes Poké Balls faster", base: 40,   growth: 1.6, max: 25 },
+    ring:  { name: "Steady hand",  desc: "Wider timing window",     base: 150,  growth: 1.8, max: 5 },
+    lure:  { name: "Lure",         desc: "Rarer Pokémon spawn more", base: 500,  growth: 1.9, max: 10 },
+    charm: { name: "Shiny charm",  desc: "Better shiny odds",       base: 2000, growth: 2.5, max: 5 },
 };
 
-// Load Pokémon data
-async function loadJsonData() {
+// ---- Tuning ----
+const MANUAL_BONUS = 1.15;       // hand throws catch better than auto
+const MAX_CATCH = 0.98;          // non-Master Ball cap
+const RING_PERIOD = 1600;        // ms per ring shrink cycle
+const SPAWN_DELAY = 1200;        // ms between a Pokémon leaving and the next appearing
+const LIFETIME_COMMON = 15000;   // ms before a Pokémon wanders off
+const LIFETIME_RARE = 8000;
+const RARE_RATE = 75;            // captureRate at or below this counts as rare
+const MANUAL_COOLDOWN = 300;     // ms between hand throws
+const OFFLINE_RATE = 0.5;        // offline progress runs at half speed
+const OFFLINE_CAP = 8 * 3600 * 1000;
+const BASE_SHINY_ODDS = 4096;
+
+// ---- Derived values ----
+const autoInterval = () => Math.max(500, 8000 * Math.pow(0.85, state.upgrades.auto));
+const makerInterval = () => Math.max(500, 10000 * Math.pow(0.85, state.upgrades.maker));
+const shinyOdds = () => Math.round(BASE_SHINY_ODDS / (1 + state.upgrades.charm * 0.5));
+const upgradeCost = key => Math.round(UPGRADES[key].base * Math.pow(UPGRADES[key].growth, state.upgrades[key]));
+
+// Level gates which Pokémon can appear at all (from the original design note)
+function minCaptureRate(level) {
+    if (level <= 5) return 150;
+    if (level <= 10) return 120;
+    if (level <= 15) return 80;
+    return 0;
+}
+// Within the pool, weight = (captureRate/255)^k. High k = commons dominate.
+// k eases down as you level and with the Lure upgrade, but rares stay rare.
+function rarityExponent(level) {
+    return Math.max(0.5, 3 - (level - 1) * 0.1 - state.upgrades.lure * 0.15);
+}
+
+const moneyFor = rate => Math.round(10 + Math.pow((255 - rate) / 255, 2) * 200);
+const xpFor = rate => Math.round(5 + (255 - rate) / 4);
+
+// ===================== State =====================
+function freshState() {
+    return {
+        money: 100,
+        level: 1, xp: 0, xpNeeded: 100,
+        balls: { pokeball: 15, greatball: 0, ultraball: 0, masterball: 0 },
+        upgrades: { auto: 0, maker: 0, ring: 0, lure: 0, charm: 0 },
+        collection: {},      // id -> { count, shiny }
+        stats: { caught: 0, thrown: 0 },
+        selectedBall: "pokeball",
+        autoOn: true,
+        lastSaved: Date.now(),
+    };
+}
+
+let state = freshState();
+let pokemonList = [];
+let byId = {};
+let pool = null;             // { list, cumulative, total } cached per level/lure
+
+// Runtime (not saved)
+let current = null;          // { data, isShiny, spawnedAt, lifetime }
+let nextSpawnAt = 0;
+let autoAcc = 0, makerAcc = 0;
+let lastTick = performance.now();
+let lastManual = 0;
+let busy = false;            // during throw animation
+let collectionDirty = true;
+
+// ===================== Save / load =====================
+function save() {
+    state.lastSaved = Date.now();
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch (e) { /* storage unavailable */ }
+}
+function load() {
     try {
-        const response = await fetch('./pokemon_data.json');
-        pokemonList = await response.json();
-        spawnPokemon(); // auto spawn first Pokémon
-    } catch (error) {
-        console.error('Error loading JSON:', error);
-    }
-}
-
-// Load Poké Ball info from API using fetch
-async function loadBallData() {
-    const ballTypes = [
-        { id: 1, key: "masterball", multiplier: 100.0, price: 25000 },
-        { id: 2, key: "ultraball", multiplier: 2.0, price: 800 },
-        { id: 3, key: "greatball", multiplier: 1.5, price: 600 },
-        { id: 4, key: "pokeball", multiplier: 1.0, price: 200 },
-    ];
-
-    for (let ball of ballTypes) {
-        const res = await fetch(`https://pokeapi.co/api/v2/item/${ball.id}`);
-        if (!res.ok) {
-            throw new Error(`Failed to fetch ${ball.key}: ${res.status}`);
-        }
-        const data = await res.json();
-
-        ballData[ball.key] = {
-            name: data.name,
-            sprite: data.sprites.default,
-            multiplier: ball.multiplier,
-            price: ball.price
+        const raw = localStorage.getItem(SAVE_KEY);
+        if (!raw) return false;
+        const saved = JSON.parse(raw);
+        const base = freshState();
+        state = {
+            ...base, ...saved,
+            balls: { ...base.balls, ...saved.balls },
+            upgrades: { ...base.upgrades, ...saved.upgrades },
+            stats: { ...base.stats, ...saved.stats },
+            collection: saved.collection || {},
         };
+        return true;
+    } catch (e) {
+        return false;
     }
-
-    renderBallButtons();
-    renderStore();
+}
+function resetGame() {
+    if (!confirm("Erase all progress and start over?")) return;
+    try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
+    state = freshState();
+    pool = null;
+    current = null;
+    nextSpawnAt = 0;
+    collectionDirty = true;
+    document.getElementById("log").innerHTML = "";
+    log("New game started. Good luck, trainer!");
+    renderAll();
 }
 
-// Render ball buttons dynamically
-function renderBallButtons() {
+// ===================== Spawning =====================
+function getPool() {
+    const key = state.level + ":" + state.upgrades.lure;
+    if (pool && pool.key === key) return pool;
+    const min = minCaptureRate(state.level);
+    const k = rarityExponent(state.level);
+    const list = pokemonList.filter(p => p.captureRate >= min);
+    const cumulative = [];
+    let total = 0;
+    for (const p of list) {
+        total += Math.pow(p.captureRate / 255, k);
+        cumulative.push(total);
+    }
+    pool = { key, list, cumulative, total };
+    return pool;
+}
+function pickPokemon() {
+    const { list, cumulative, total } = getPool();
+    const r = Math.random() * total;
+    let lo = 0, hi = cumulative.length - 1;
+    while (lo < hi) {
+        const mid = (lo + hi) >> 1;
+        if (cumulative[mid] < r) lo = mid + 1; else hi = mid;
+    }
+    return list[lo];
+}
+function rollShiny() {
+    return Math.random() * shinyOdds() < 1;
+}
+
+function spawn(now) {
+    const data = pickPokemon();
+    const rare = data.captureRate <= RARE_RATE;
+    current = {
+        data,
+        isShiny: rollShiny(),
+        spawnedAt: now,
+        lifetime: rare ? LIFETIME_RARE : LIFETIME_COMMON,
+        rare,
+    };
+    renderEncounter();
+    if (current.isShiny) log(`✨ A shiny ${prettyName(data.name)} appeared!`, "shiny");
+    else if (rare) log(`A rare ${prettyName(data.name)} appeared! It won't stay long…`, "rare");
+}
+function despawn(now) {
+    current = null;
+    nextSpawnAt = now + SPAWN_DELAY;
+    renderEncounter();
+}
+
+// ===================== Catching =====================
+function catchChance(rate, ballKey, bonus) {
+    if (ballKey === "masterball") return 1;
+    return Math.min(MAX_CATCH, (rate * BALLS[ballKey].mult / 255) * bonus);
+}
+
+// Ring scale goes 1 → 0.2 repeatedly. Smaller ring at throw time = bigger bonus.
+function ringScale(now) {
+    const t = (now % RING_PERIOD) / RING_PERIOD;
+    return 1 - t * 0.8;
+}
+function ringGrade(scale) {
+    const widen = state.upgrades.ring * 0.06;
+    if (scale <= 0.35 + widen) return { label: "Excellent!", bonus: 1.5 };
+    if (scale <= 0.6 + widen) return { label: "Great!", bonus: 1.25 };
+    return { label: "Nice", bonus: 1.0 };
+}
+
+function manualThrow() {
+    const now = performance.now();
+    if (!current || busy || now - lastManual < MANUAL_COOLDOWN) return;
+    const ballKey = state.selectedBall;
+    if (state.balls[ballKey] <= 0) {
+        log(`You're out of ${BALLS[ballKey].name}s!`, "warn");
+        return;
+    }
+    lastManual = now;
+    const grade = ringGrade(ringScale(now));
+    flashGrade(grade.label);
+    attemptCatch(ballKey, MANUAL_BONUS * grade.bonus, true);
+}
+
+function autoThrow() {
+    if (!current || busy || state.balls.pokeball <= 0) return false;
+    attemptCatch("pokeball", 1, false);
+    return true;
+}
+
+function attemptCatch(ballKey, bonus, manual) {
+    state.balls[ballKey]--;
+    state.stats.thrown++;
+    const p = current.data;
+    const caught = Math.random() < catchChance(p.captureRate, ballKey, bonus);
+    const name = prettyName(p.name);
+    const who = manual ? "You" : "Auto-thrower";
+
+    busy = true;
+    const sprite = document.getElementById("encounter-sprite");
+    const ballImg = document.getElementById("thrown-ball");
+    ballImg.src = BALLS[ballKey].sprite;
+    ballImg.classList.remove("throwing");
+    void ballImg.offsetWidth;
+    ballImg.classList.add("throwing");
+
+    setTimeout(() => {
+        busy = false;
+        if (!current || current.data !== p) return;
+        if (caught) {
+            const shiny = current.isShiny;
+            const money = moneyFor(p.captureRate) * (shiny ? 10 : 1);
+            const xp = xpFor(p.captureRate) * (shiny ? 10 : 1);
+            const isNew = registerCatch(p, shiny);
+            state.money += money;
+            log(`${who} caught ${shiny ? "✨ shiny " : ""}${name}! +$${money}, +${xp} XP${isNew ? " — new Pokédex entry!" : ""}`,
+                shiny ? "shiny" : isNew ? "new" : "catch");
+            gainXP(xp);
+            sprite.classList.add("caught");
+            setTimeout(() => despawn(performance.now()), 350);
+        } else {
+            log(`${name} broke free from ${who === "You" ? "your" : "the"} ${BALLS[ballKey].name}.`, "miss");
+            sprite.classList.remove("shake");
+            void sprite.offsetWidth;
+            sprite.classList.add("shake");
+        }
+        renderStats();
+        renderBalls();
+    }, 450);
+}
+
+function registerCatch(p, shiny) {
+    state.stats.caught++;
+    const entry = state.collection[p.id];
+    collectionDirty = true;
+    if (!entry) {
+        state.collection[p.id] = { count: 1, shiny };
+        return true;
+    }
+    entry.count++;
+    if (shiny) entry.shiny = true;
+    return false;
+}
+
+function gainXP(amount, quiet) {
+    state.xp += amount;
+    while (state.xp >= state.xpNeeded) {
+        state.xp -= state.xpNeeded;
+        state.level++;
+        state.xpNeeded = Math.floor(state.xpNeeded * 1.25);
+        if (!quiet) {
+            const min = minCaptureRate(state.level);
+            const unlocked = min < minCaptureRate(state.level - 1);
+            log(`🎉 Level ${state.level}!${unlocked ? " Tougher Pokémon can now appear." : ""}`, "level");
+        }
+    }
+}
+
+// ===================== Shop =====================
+function buyBall(key, qty) {
+    const cost = BALLS[key].price * qty;
+    if (state.money < cost) return;
+    state.money -= cost;
+    state.balls[key] += qty;
+    renderStats(); renderBalls(); renderShop();
+}
+function buyUpgrade(key) {
+    if (state.upgrades[key] >= UPGRADES[key].max) return;
+    const cost = upgradeCost(key);
+    if (state.money < cost) return;
+    state.money -= cost;
+    state.upgrades[key]++;
+    pool = null;
+    log(`Upgraded ${UPGRADES[key].name} to level ${state.upgrades[key]}.`, "level");
+    renderStats(); renderShop();
+}
+
+// ===================== Offline progress =====================
+// Simulates the auto-thrower + ball maker for the time away, at OFFLINE_RATE.
+function applyOfflineProgress(elapsedMs) {
+    const elapsed = Math.min(elapsedMs, OFFLINE_CAP) * OFFLINE_RATE;
+    if (elapsed < 5000) return;
+
+    const made = Math.floor(elapsed / makerInterval());
+    const startBalls = state.balls.pokeball;
+    const throwsPossible = state.autoOn ? Math.floor(elapsed / (autoInterval() + 600)) : 0;
+    const throws = Math.min(throwsPossible, startBalls + made);
+
+    const before = { money: state.money, level: state.level, dex: Object.keys(state.collection).length };
+    let caught = 0, shinies = 0, xp = 0;
+    let target = null;
+    for (let i = 0; i < throws; i++) {
+        if (!target) target = { data: pickPokemon(), shiny: rollShiny() };
+        if (Math.random() < catchChance(target.data.captureRate, "pokeball", 1)) {
+            const m = target.shiny ? 10 : 1;
+            registerCatch(target.data, target.shiny);
+            state.money += moneyFor(target.data.captureRate) * m;
+            xp += xpFor(target.data.captureRate) * m;
+            gainXP(xpFor(target.data.captureRate) * m, true);
+            caught++;
+            if (target.shiny) shinies++;
+            target = null;
+        } else if (Math.random() < 0.25) {
+            target = null; // it wandered off
+        }
+    }
+    state.balls.pokeball = startBalls + made - throws;
+
+    const newDex = Object.keys(state.collection).length - before.dex;
+    showOfflineSummary({
+        time: formatDuration(Math.min(elapsedMs, OFFLINE_CAP)),
+        capped: elapsedMs > OFFLINE_CAP,
+        made, throws, caught, shinies, newDex,
+        money: state.money - before.money,
+        xp, levels: state.level - before.level,
+    });
+}
+
+function showOfflineSummary(s) {
+    const lines = [
+        `Ball maker produced <b>${s.made}</b> Poké Balls`,
+        `Auto-thrower threw <b>${s.throws}</b> and caught <b>${s.caught}</b>`,
+        `Earned <b>$${s.money.toLocaleString()}</b> and <b>${s.xp.toLocaleString()}</b> XP`,
+    ];
+    if (s.levels) lines.push(`Gained <b>${s.levels}</b> level${s.levels > 1 ? "s" : ""}`);
+    if (s.newDex) lines.push(`<b>${s.newDex}</b> new Pokédex entr${s.newDex > 1 ? "ies" : "y"}`);
+    if (s.shinies) lines.push(`✨ <b>${s.shinies}</b> shiny catch${s.shinies > 1 ? "es" : ""}!`);
+    document.getElementById("offline-body").innerHTML =
+        `<p>You were away for ${s.time}${s.capped ? " (progress caps at 8h)" : ""}.</p><ul>` +
+        lines.map(l => `<li>${l}</li>`).join("") + "</ul>";
+    document.getElementById("offline-modal").hidden = false;
+    log(`Welcome back! ${s.caught} Pokémon caught while you were away.`, "level");
+}
+
+// ===================== Main loop =====================
+function tick() {
+    const now = performance.now();
+    let dt = now - lastTick;
+    lastTick = now;
+
+    // Long gap (laptop asleep, tab frozen): treat as offline time
+    if (dt > 60000) {
+        applyOfflineProgress(dt);
+        renderAll();
+        dt = 0;
+    }
+
+    // Ball maker
+    makerAcc += dt;
+    const mi = makerInterval();
+    if (makerAcc >= mi) {
+        const n = Math.floor(makerAcc / mi);
+        makerAcc -= n * mi;
+        state.balls.pokeball += n;
+        renderBalls();
+    }
+
+    // Spawning / wandering off
+    if (!current && now >= nextSpawnAt && pokemonList.length) spawn(now);
+    if (current && !busy && now - current.spawnedAt > current.lifetime) {
+        log(`${prettyName(current.data.name)} wandered off.`, "miss");
+        despawn(now);
+    }
+
+    // Auto-thrower
+    if (state.autoOn) {
+        autoAcc += dt;
+        const ai = autoInterval();
+        if (autoAcc >= ai) {
+            if (autoThrow()) autoAcc = 0;
+            else autoAcc = ai; // hold until a target/ball is available
+        }
+    }
+
+    renderTimers(now);
+    if (collectionDirty) renderCollection();
+}
+
+function animateRing() {
+    const ring = document.getElementById("ring");
+    if (ring) {
+        const s = ringScale(performance.now());
+        ring.style.transform = `translate(-50%, -50%) scale(${s})`;
+        const g = ringGrade(s).bonus;
+        ring.dataset.grade = g >= 1.5 ? "excellent" : g >= 1.25 ? "great" : "nice";
+    }
+    requestAnimationFrame(animateRing);
+}
+
+// ===================== Rendering =====================
+function prettyName(name) {
+    return name.split("-").map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
+}
+function formatDuration(ms) {
+    const m = Math.floor(ms / 60000);
+    if (m < 60) return `${m} min`;
+    return `${Math.floor(m / 60)}h ${m % 60}m`;
+}
+
+function log(msg, type = "") {
+    const el = document.getElementById("log");
+    const li = document.createElement("li");
+    li.className = type;
+    li.textContent = msg;
+    el.prepend(li);
+    while (el.children.length > 40) el.lastChild.remove();
+}
+
+function flashGrade(label) {
+    const el = document.getElementById("grade");
+    el.textContent = label;
+    el.classList.remove("show");
+    void el.offsetWidth;
+    el.classList.add("show");
+}
+
+function renderStats() {
+    document.getElementById("money").textContent = state.money.toLocaleString();
+    document.getElementById("level").textContent = state.level;
+    const bar = document.getElementById("xpBar");
+    bar.max = state.xpNeeded;
+    bar.value = state.xp;
+    document.getElementById("xpText").textContent = `${state.xp} / ${state.xpNeeded}`;
+    document.getElementById("dex-count").textContent = Object.keys(state.collection).length;
+    document.getElementById("dex-total").textContent = pokemonList.length || "?";
+    document.getElementById("pool-info").textContent =
+        `${getPoolSafe()} Pokémon can appear at your level`;
+}
+function getPoolSafe() {
+    return pokemonList.length ? getPool().list.length : 0;
+}
+
+function renderEncounter() {
+    const box = document.getElementById("encounter");
+    if (!current) {
+        box.classList.add("empty");
+        box.classList.remove("rare", "shiny");
+        document.getElementById("encounter-name").textContent = "Searching the tall grass…";
+        document.getElementById("encounter-sprite").src = "";
+        document.getElementById("encounter-sprite").className = "";
+        document.getElementById("encounter-rate").textContent = "";
+        return;
+    }
+    const p = current.data;
+    box.classList.remove("empty");
+    box.classList.toggle("rare", current.rare);
+    box.classList.toggle("shiny", current.isShiny);
+    document.getElementById("encounter-name").textContent =
+        (current.isShiny ? "✨ " : "") + prettyName(p.name) + (current.isShiny ? " ✨" : "");
+    const sprite = document.getElementById("encounter-sprite");
+    sprite.className = "";
+    sprite.src = current.isShiny ? p.shiny : p.sprite;
+    sprite.alt = prettyName(p.name);
+    renderChance();
+}
+function renderChance() {
+    if (!current) return;
+    const ch = catchChance(current.data.captureRate, state.selectedBall, MANUAL_BONUS);
+    document.getElementById("encounter-rate").textContent =
+        `Catch rate ${current.data.captureRate} · ${Math.round(ch * 100)}% with ${BALLS[state.selectedBall].name} (before timing bonus)`;
+}
+
+function renderTimers(now) {
+    const fleeBar = document.getElementById("flee-bar");
+    fleeBar.value = current ? Math.max(0, 1 - (now - current.spawnedAt) / current.lifetime) : 0;
+
+    const autoBar = document.getElementById("auto-bar");
+    autoBar.value = state.autoOn ? Math.min(1, autoAcc / autoInterval()) : 0;
+    document.getElementById("auto-rate").textContent =
+        `every ${(autoInterval() / 1000).toFixed(1)}s` + (state.balls.pokeball <= 0 ? " — out of Poké Balls" : "");
+
+    document.getElementById("maker-bar").value = Math.min(1, makerAcc / makerInterval());
+    document.getElementById("maker-rate").textContent = `1 every ${(makerInterval() / 1000).toFixed(1)}s`;
+}
+
+function renderBalls() {
     const container = document.getElementById("ball-buttons");
     container.innerHTML = "";
-
-    for (let key in ballData) {
-        if (balls[key] > 0) {
-            const btn = document.createElement("button");
-            btn.innerHTML = `
-                <img src="${ballData[key].sprite}" alt="${ballData[key].name}">
-                <br>${ballData[key].name} (${balls[key]})
-            `;
-            btn.onclick = () => throwBall(key);
-            container.appendChild(btn);
-        }
-    }
-}
-
-// Render store items
-function renderStore() {
-    const container = document.getElementById("store");
-    container.innerHTML = "";
-
-    for (let key in ballData) {
-        const div = document.createElement("div");
-        div.style.margin = "10px";
-
+    BALL_ORDER.forEach((key, i) => {
         const btn = document.createElement("button");
-        btn.innerHTML = `
-            <img src="${ballData[key].sprite}" alt="${ballData[key].name}">
-            <br>${ballData[key].name}
-            <br>$${ballData[key].price}
-        `;
-        btn.onclick = () => buyBall(key);
+        btn.className = "ball-btn" + (state.selectedBall === key ? " selected" : "");
+        btn.disabled = state.balls[key] <= 0 && state.selectedBall !== key;
+        btn.title = `${BALLS[key].name} (key ${i + 1})`;
+        btn.innerHTML = `<img src="${BALLS[key].sprite}" alt=""><span>${state.balls[key]}</span>`;
+        btn.onclick = () => selectBall(key);
+        container.appendChild(btn);
+    });
+    renderChance();
+}
+function selectBall(key) {
+    state.selectedBall = key;
+    renderBalls();
+}
 
-        div.appendChild(btn);
-        container.appendChild(div);
+function renderShop() {
+    const balls = document.getElementById("shop-balls");
+    balls.innerHTML = "";
+    for (const key of BALL_ORDER) {
+        const b = BALLS[key];
+        const row = document.createElement("div");
+        row.className = "shop-row";
+        row.innerHTML = `<img src="${b.sprite}" alt=""><div class="shop-info"><b>${b.name}</b><small>$${b.price.toLocaleString()} each</small></div>`;
+        const qtys = key === "masterball" ? [1] : [1, 10];
+        for (const q of qtys) {
+            const btn = document.createElement("button");
+            btn.textContent = `×${q}`;
+            btn.disabled = state.money < b.price * q;
+            btn.onclick = () => buyBall(key, q);
+            row.appendChild(btn);
+        }
+        balls.appendChild(row);
+    }
+
+    const ups = document.getElementById("shop-upgrades");
+    ups.innerHTML = "";
+    for (const key in UPGRADES) {
+        const u = UPGRADES[key];
+        const lvl = state.upgrades[key];
+        const maxed = lvl >= u.max;
+        const row = document.createElement("div");
+        row.className = "shop-row";
+        row.innerHTML = `<div class="shop-info"><b>${u.name} <span class="lvl">Lv ${lvl}${maxed ? " (max)" : ""}</span></b><small>${u.desc}</small></div>`;
+        const btn = document.createElement("button");
+        btn.textContent = maxed ? "Maxed" : `$${upgradeCost(key).toLocaleString()}`;
+        btn.disabled = maxed || state.money < upgradeCost(key);
+        btn.onclick = () => buyUpgrade(key);
+        row.appendChild(btn);
+        ups.appendChild(row);
     }
 }
 
-// Buy a ball from the store
-function buyBall(key) {
-    if (money >= ballData[key].price) {
-        money -= ballData[key].price;
-        balls[key] = (balls[key] || 0) + 1;
-
-        updateStats(); 
-        renderStore();
-        renderBallButtons();
-    } else {
-        alert("Not enough money!");
+function renderCollection() {
+    collectionDirty = false;
+    const el = document.getElementById("collection");
+    const ids = Object.keys(state.collection).map(Number).sort((a, b) => a - b);
+    const frag = document.createDocumentFragment();
+    for (const id of ids) {
+        const p = byId[id];
+        if (!p) continue;
+        const c = state.collection[id];
+        const li = document.createElement("li");
+        li.title = `#${id} ${prettyName(p.name)} — caught ${c.count}`;
+        li.innerHTML = `<img src="${c.shiny ? p.shiny : p.sprite}" alt="" loading="lazy"><span>×${c.count}</span>${c.shiny ? '<i>✨</i>' : ""}`;
+        frag.appendChild(li);
     }
+    el.innerHTML = "";
+    el.appendChild(frag);
+    document.getElementById("dex-count").textContent = ids.length;
 }
 
-// Spawn a random Pokémon
-function spawnPokemon() {
-    if (!pokemonList.length) return;
-
-    const maxRate = 255 - (player.level - 1) * 10;
-    const filteredList = pokemonList.filter(p => p.captureRate >= maxRate);
-
-    const idx = Math.floor(Math.random() * filteredList.length);
-    currentPokemon = filteredList[idx];
-
-    // 1 in 8192 chance to be shiny
-    currentPokemon.isShiny = Math.floor(Math.random() * 8192) === 0;
-
-    document.getElementById("pokemon").innerHTML = `
-        <h3>${currentPokemon.isShiny ? "✨ " + currentPokemon.name + " ✨" : currentPokemon.name}</h3>
-        <img src="${currentPokemon.isShiny ? currentPokemon.shiny : currentPokemon.sprite}" alt="${currentPokemon.name}">
-        <div>
-            <label for="catchDifficulty">Catch Difficulty:</label>
-            <progress id="catchDifficulty" value="0" max="100"></progress>
-        </div>
-    `;
-
-    updateCatchDifficulty(currentPokemon.captureRate);
+function renderAll() {
+    renderStats();
+    renderBalls();
+    renderShop();
+    renderEncounter();
+    collectionDirty = true;
+    document.getElementById("auto-toggle").checked = state.autoOn;
 }
 
-// Try to catch with chosen ball
-function throwBall(ballKey) {
-    if (!currentPokemon) return;
-    if (balls[ballKey] <= 0) {
-        alert(`No ${ballKey} left!`);
+// ===================== Init =====================
+async function init() {
+    const hadSave = load();
+
+    try {
+        const res = await fetch("./pokemon_data.json");
+        pokemonList = await res.json();
+        for (const p of pokemonList) byId[p.id] = p;
+    } catch (e) {
+        log("Couldn't load Pokémon data.", "warn");
+        console.error(e);
         return;
     }
 
-    balls[ballKey]--;
+    if (hadSave) applyOfflineProgress(Date.now() - state.lastSaved);
+    else log("Welcome, trainer! Click the Pokémon to throw — time it with the ring for a bonus.");
 
-    let caught = false;
-    if (ballKey === "masterball") {
-        caught = true; // Master Ball = guaranteed
-    } else {
-        const chance = Math.random();
-        const maxSuccessRate = 0.98; // 98% maximum chance
+    // Events
+    document.getElementById("encounter").addEventListener("click", manualThrow);
+    document.getElementById("auto-toggle").addEventListener("change", e => { state.autoOn = e.target.checked; });
+    document.getElementById("reset-btn").addEventListener("click", resetGame);
+    document.getElementById("offline-close").addEventListener("click", () => {
+        document.getElementById("offline-modal").hidden = true;
+    });
+    document.addEventListener("keydown", e => {
+        if (e.target.tagName === "INPUT") return;
+        if (e.code === "Space") { e.preventDefault(); manualThrow(); }
+        const n = parseInt(e.key, 10);
+        if (n >= 1 && n <= 4) selectBall(BALL_ORDER[n - 1]);
+    });
+    document.addEventListener("visibilitychange", () => { if (document.hidden) save(); });
+    window.addEventListener("beforeunload", save);
 
-        // Normalize effective rate into 0–1 range
-        let successRate = (currentPokemon.captureRate * ballData[ballKey].multiplier) / 255;
-        successRate = Math.min(successRate, maxSuccessRate);
-        caught = chance <= successRate;
-    }
-
-    if (caught) {
-        // update collection
-        addToCollection(currentPokemon);
-
-        // reward scaling with rarity
-        const moneyEarned = Math.max(10, Math.round((255 - currentPokemon.captureRate) / 5) + 10);
-        const xpEarned = Math.round((255 - currentPokemon.captureRate) / 5) + 5;
-
-        money += moneyEarned;
-        gainXP(xpEarned);
-
-        alert(`You caught ${currentPokemon.name}! +$${moneyEarned}, +${xpEarned} XP`);
-        spawnPokemon();
-    } else {
-        alert(`${currentPokemon.name} broke free!`);
-    }
-
-    updateStats();
-    renderBallButtons(); // update ball counts
+    renderAll();
+    lastTick = performance.now();
+    setInterval(tick, 100);
+    setInterval(() => { save(); renderShop(); }, 2000);
+    requestAnimationFrame(animateRing);
 }
 
-// --- XP & Level ---
-function gainXP(amount) {
-    player.xp += amount;
-    while (player.xp >= player.xpNeeded) {
-        player.xp -= player.xpNeeded;
-        player.level++;
-        player.xpNeeded = player.xpNeeded + Math.floor(player.xpNeeded * 0.3); // increase needed XP by 30%
-        alert(`🎉 You leveled up! Now level ${player.level}`);
-    }
-}
-
-// Update UI stats
-function updateStats() {
-    document.getElementById("money").textContent = money;
-    document.getElementById("level").textContent = player.level;
-    updateXP(player.xp, player.xpNeeded);
-}
-
-// update collection with caught pokemon
-function addToCollection(pokemon) {
-    const name = pokemon.name;
-
-    if (!collection[name]) {
-        // First time catching this Pokémon
-        collection[name] = {
-            count: 1,
-            isShiny: pokemon.isShiny,
-            sprite: pokemon.sprite,
-            shiny: pokemon.shiny
-        };
-    } else {
-        // Already caught before
-        collection[name].count++;
-        // Upgrade to shiny if current catch is shiny
-        if (pokemon.isShiny) {
-            collection[name].isShiny = true;
-        }
-    }
-
-    renderCollection();
-}
-
-// render collection UI
-function renderCollection() {
-    const collectionEl = document.getElementById("collection");
-    collectionEl.innerHTML = '';
-
-    for (const key in collection) {
-        const p = collection[key];
-        collectionEl.innerHTML += `
-            <li>
-                <img src="${p.isShiny ? p.shiny : p.sprite}" alt="${key}" width="40">
-                ${key} x${p.count} ${p.isShiny ? "✨" : ""}
-            </li>
-        `;
-    }
-}
-
-// Update XP bar UI
-function updateXP(currentXP, maxXP) {
-    const xpBar = document.getElementById('xpBar');
-    const xpText = document.getElementById('xpText');
-    xpBar.max = maxXP;
-    xpBar.value = currentXP;
-    xpText.textContent = `${currentXP} / ${maxXP}`;
-}
-
-// Update catch difficulty bar
-function updateCatchDifficulty(captureRate) {
-    const bar = document.getElementById('catchDifficulty');
-    let difficulty = 100 - Math.round((captureRate / 255) * 100);
-    difficulty = Math.max(5, difficulty); // minimum 5% difficulty
-    bar.value = difficulty;
-}
-
-
-// Init
-loadJsonData();
-loadBallData();
-updateStats();
+init();

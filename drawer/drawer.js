@@ -5,8 +5,6 @@ import { LineSeg, Point } from './lines.js';
 // Get the canvas and context
 const canvas = document.getElementById('canvas');
 const ctx = canvas.getContext('2d');
-ctx.lineCap = 'round';
-ctx.lineJoin = 'round';
 let currentPath = new Path2D();
 
 //initialize the drawing settings
@@ -139,7 +137,7 @@ document.getElementById('clear').addEventListener('click', () => { clearCanvas()
 
 // function to reduce complexity of the linked list
 function reduceComplexity(linkedList) {
-    if (linkedList.Count > 2) {
+    if (linkedList.Count > 1) {
         let scan = linkedList.First;
 
         while (scan !== null && scan.next !== null) {
@@ -183,11 +181,12 @@ function undoLine() {
 
 // function remove the last segment from the current linked list
 function undoSeg(){
-    if (lineStack.at(-1).Count > 0) {
-        
-        lineStack.at(-1).removeLast();
+    const line = lineStack.at(-1);
+    if (line && line.Count > 0) {
+        line.removeLast();
 
-        if (llSegs.Count === 1) {
+        // drop the line once its last segment is gone
+        if (line.Count === 0) {
             lineStack.pop();
             llSegs = lineStack.at(-1) ?? new LinkedList();
         }
@@ -208,6 +207,9 @@ function clearCanvas() {
 // Function to render the entire canvas
 function Render() {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
+    // set here because resizing the canvas resets the context's settings
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
 
     lineStack.forEach(ll => {
         if (ll.Count === 0) return;

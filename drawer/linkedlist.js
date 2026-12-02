@@ -16,6 +16,14 @@ class LinkedList {
         return this.head;
     }
 
+    get Last() {
+        let node = this.head;
+        while (node && node.next) {
+            node = node.next;
+        }
+        return node;
+    }
+
     addLast(value) {
         const newNode = new LinkedListNode(value);
         if (!this.head) {

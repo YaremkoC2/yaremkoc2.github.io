@@ -261,6 +261,75 @@ ul.about-box {
     margin-bottom: 0;
 }
 
+/* ---------- Step flow (BOM Reader card) ---------- */
+.flow {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    max-width: 340px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.flow li {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 14px;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    font-size: 0.92rem;
+    font-weight: 500;
+    line-height: 1.4;
+    box-shadow: var(--shadow-sm);
+}
+
+/* small connector line between steps */
+.flow li + li::before {
+    content: "";
+    position: absolute;
+    left: 27px;
+    top: -11px;
+    width: 2px;
+    height: 10px;
+    background: #C7CBF7;
+}
+
+.flow-step {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    background: var(--brand-gradient);
+    color: #FFFFFF;
+    font-family: var(--heading);
+    font-weight: 700;
+    font-size: 0.85rem;
+}
+
+/* small tech tags under a project */
+.tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.tags span {
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    font-size: 0.8rem;
+    font-weight: 500;
+    color: var(--muted);
+}
+
 /* ---------- Links ---------- */
 /* "Open ... ↗" links are small pill buttons */
 .ext-link {

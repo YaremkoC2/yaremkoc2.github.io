@@ -20,6 +20,37 @@
 
         <div class="project-box">
             <div class="project-media">
+                <ol class="flow" aria-label="How the BOM Reader works">
+                    <li><span class="flow-step">1</span>Engineering drawing (PDF)</li>
+                    <li><span class="flow-step">2</span>Claude reads the bill of materials</li>
+                    <li><span class="flow-step">3</span>Lines matched to stock items</li>
+                    <li><span class="flow-step">4</span>Reviewed, then approved as an inventory issue</li>
+                </ol>
+            </div>
+
+            <div class="project-description">
+                <h4>AI BOM Reader for Acumatica</h4>
+                <p>
+                    My most recent project at work: an Acumatica ERP customization that turns engineering drawings into
+                    inventory issues. A user uploads a drawing PDF, and the system sends it to Claude through the Anthropic API,
+                    which reads the bill of materials and returns every row as structured data: quantities, dimensions, material
+                    grades, and how each part is cut or machined. Drawings come from many different engineering firms, so the
+                    layouts vary a lot from one to the next.
+                </p>
+                <p>
+                    C# code then does the parts that need to be exact. It converts units and fractions, matches each line to a
+                    stock item, and works out the quantities. Lines the model wasn't sure about are flagged for review. Once
+                    someone approves an import, it becomes an inventory issue, and the system remembers the reviewer's matches
+                    so the next drawing from that firm matches better.
+                </p>
+                <p class="tags">
+                    <span>C# / .NET</span><span>Acumatica</span><span>Claude API</span><span>SQL</span>
+                </p>
+            </div>
+        </div>
+
+        <div class="project-box">
+            <div class="project-media">
                 <iframe 
                     src="https://www.youtube.com/embed/dZEdNrI86GI?si=M_WmEt0VVRhiQaA_" 
                     title="YouTube video player" 

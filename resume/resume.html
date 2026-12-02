@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Cole Yaremko - Resume</title>
+<!--
+  Source for cyaremko_resume.pdf. To rebuild the PDF after editing, run from the site folder:
+  & "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe" --headless --disable-gpu --no-pdf-header-footer --virtual-time-budget=10000 --print-to-pdf="$PWD\cyaremko_resume.pdf" "file:///$($PWD -replace '\\','/')/resume/resume.html"
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  @page { size: letter; margin: 0; }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  body {
+    font-family: "Poppins", sans-serif;
+    font-weight: 300;
+    font-size: 9.05pt;
+    line-height: 1.36;
+    color: #111;
+  }
+
+  .page {
+    width: 8.5in;
+    height: 11in;
+    padding: 0.48in 0.8in 0.35in;
+    overflow: hidden;
+  }
+
+  h1 {
+    margin: 0;
+    font-weight: 700;
+    font-size: 30pt;
+    line-height: 1.1;
+    letter-spacing: 0.005em;
+  }
+
+  .rule {
+    height: 6px;
+    margin: 8px 0 7px;
+    background: #E8E8E8;
+  }
+
+  .contact {
+    text-align: right;
+    font-size: 9.6pt;
+    line-height: 1.5;
+    white-space: nowrap;   /* keep every contact item on one line */
+  }
+
+  .contact a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  h2 {
+    margin: 0 0 3px;
+    font-weight: 600;
+    font-size: 12pt;
+    text-transform: uppercase;
+  }
+
+  section { margin-top: 20px; }
+  section.first { margin-top: 26px; }
+
+  p { margin: 0; text-align: justify; }
+
+  .job { margin-top: 10px; }
+  .job + .job { margin-top: 14px; }
+
+  .job-head {
+    display: flex;
+    justify-content: space-between;
+    font-weight: 600;
+    font-size: 9.8pt;
+  }
+
+  .org { font-size: 10.4pt; font-weight: 300; }
+
+  ul {
+    margin: 2px 0 0;
+    padding-left: 24px;
+  }
+
+  li { text-align: justify; }
+
+  .two-col {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 24px;
+  }
+
+  .edu-title { font-weight: 600; font-size: 9.8pt; }
+  .edu-org { font-size: 10.4pt; }
+  .edu-date { font-weight: 600; font-size: 9.8pt; margin-top: 6px; }
+  .edu ul { margin-top: 0; }
+
+  .skills ul { margin-top: 4px; }
+  .skills li { text-align: left; font-size: 10.2pt; }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <h1>COLE YAREMKO</h1>
+  <div class="rule"></div>
+  <div class="contact">
+    yaremkoc2@gmail.com &nbsp;|&nbsp; 1-587-218-0234 &nbsp;|&nbsp; 12-460 37 Ave NW, Edmonton, AB &nbsp;|&nbsp; <a href="https://yaremkoc2.github.io/">yaremkoc2.github.io</a>
+  </div>
+
+  <section class="first">
+    <h2>Full-Stack Developer | C# / .NET | SQL | Internal Tools &amp; Automation</h2>
+    <p>
+      Developer with hands-on experience building and customizing enterprise applications using C#, .NET, SQL, REST
+      APIs, and data-driven architectures. Experienced in developing business logic, integrating systems, automating
+      workflows, and building reporting solutions that reduce manual processes. Skilled at working with users to
+      understand complex operational requirements and translate them into reliable software solutions.
+    </p>
+  </section>
+
+  <section>
+    <h2>Work Experience</h2>
+
+    <div class="job">
+      <div class="job-head">
+        <span>Systems Administrator – ERP Development &amp; Automation | Full-Time</span>
+        <span>January 2025 – Present</span>
+      </div>
+      <div class="org">The Rig Shop Ltd.</div>
+      <ul>
+        <li>Develop and maintain custom C# functionality within Acumatica ERP, implementing business logic, validation, workflows, and automation that improve operational efficiency across multiple departments.</li>
+        <li>Design and develop a custom C# middleware integration between Acumatica and ProNest using REST APIs, automated file processing, and inventory and lot/serial data to connect ERP and manufacturing workflows.</li>
+        <li>Built an AI-assisted BOM Reader in Acumatica that uses the Claude API to extract bills of materials from engineering drawings, match each line to stock items, and create inventory issues after user review.</li>
+        <li>Gather requirements directly from end users and translate complex business processes into maintainable application logic, adapting solutions as requirements evolve.</li>
+        <li>Develop and optimize SQL queries, projections, custom tables, reports, and inquiries to support payroll, inventory, operational analytics, and management decision-making.</li>
+        <li>Build automated reporting and data-export solutions that reduce repetitive spreadsheet-based processes and manual data entry.</li>
+        <li>Troubleshoot production application issues and collaborate with users to identify root causes, evaluate solutions, and safely implement changes.</li>
+        <li>Use Git and AI-assisted development tools for source control, research, debugging, and implementation while reviewing and testing all generated code.</li>
+      </ul>
+    </div>
+
+    <div class="job">
+      <div class="job-head">
+        <span>Code Sensei (Instructor) | Part-Time</span>
+        <span>December 2024 – November 2025</span>
+      </div>
+      <div class="org">Code Ninjas</div>
+      <ul>
+        <li>Taught foundational programming concepts to students aged 8 - 14, including logic, problem-solving, game development principles, and introductory scripting.</li>
+        <li>Communicated student progress and learning objectives to parents, providing clear explanations of technical concepts in accessible terms.</li>
+        <li>Fostered an engaging and supportive learning environment that encouraged creativity, persistence, and confidence in coding.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section>
+    <h2>Education &amp; Training</h2>
+    <div class="two-col edu">
+      <div>
+        <div class="edu-title">Diploma in Computer Engineering Technology</div>
+        <div class="edu-org">Northern Alberta Institute of Technology (NAIT)</div>
+        <ul><li>Final GPA: 4.0</li></ul>
+        <div class="edu-date">Sep 2022 - Apr 2024</div>
+      </div>
+      <div>
+        <div class="edu-title">Acumatica Developer Courses</div>
+        <div class="edu-org">Acumatica Beacon</div>
+        <ul style="visibility: hidden"><li>&nbsp;</li></ul>
+        <div class="edu-date">Feb 2025 - Apr 2025</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="skills">
+    <h2>Skills</h2>
+    <div class="two-col">
+      <ul>
+        <li>C# / .NET Application Development</li>
+        <li>SQL Development &amp; Query Optimization</li>
+        <li>REST API Integration</li>
+      </ul>
+      <ul>
+        <li>Workflow Automation &amp; Business Logic</li>
+        <li>Enterprise Application Development</li>
+        <li>Custom Reporting &amp; Data Exports</li>
+      </ul>
+    </div>
+  </section>
+
+</div>
+</body>
+</html>

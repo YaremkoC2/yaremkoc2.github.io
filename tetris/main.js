@@ -38,10 +38,21 @@ const nextCells = Array.from(nextGrid.children);
 const heldCells = Array.from(heldGrid.children);
 
 // Start game when button is clicked
-document.getElementById('start-btn').addEventListener('click', () => {
+document.getElementById('start-btn').addEventListener('click', e => {
+    e.currentTarget.blur(); // otherwise Space (hold) would also "click" this button again
     document.getElementById('game-container').style.display = 'flex';
-    if (!game) {
+
+    // Start a fresh game the first time, or after a game over
+    if (!game || game.over) {
+        if (game) {
+            gameCells.forEach(cell => {
+                cell.classList.remove('taken');
+                cell.style.backgroundColor = '';
+            });
+            [...nextCells, ...heldCells].forEach(cell => cell.style.backgroundColor = '');
+        }
         game = new Game(gameCells, gameGrid, nextCells, heldCells);
+        game.updateScore();
     }
     game.startGameLoop();
 });
@@ -65,9 +76,18 @@ window.addEventListener('click', (e) => {
 
 // Add event listeners for controls
 document.addEventListener('keydown', e => {
-    if (e.key === 'ArrowLeft') game.currentPiece.moveLeft();
-    if (e.key === 'ArrowRight') game.currentPiece.moveRight();
-    if (e.key === 'ArrowDown') game.currentPiece.moveDown();
-    if (e.key === 'ArrowUp') game.currentPiece.rotate();
-    if (e.key === ' ') game.holdPiece(); 
+    if (!game) return; // keys do nothing before the game starts
+
+    const actions = {
+        ArrowLeft: () => game.moveLeft(),
+        ArrowRight: () => game.moveRight(),
+        ArrowDown: () => game.softDrop(),
+        ArrowUp: () => game.rotate(),
+        ' ': () => game.holdPiece(),
+    };
+    const action = actions[e.key];
+    if (!action) return;
+
+    e.preventDefault(); // stop arrows/space from scrolling the page
+    action();
 });

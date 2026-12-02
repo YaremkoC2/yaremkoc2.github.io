@@ -26,39 +26,51 @@ class Game
         this.held = held;        // reference to the held piece display
         this.heldPiece = null;   // no held piece initially
         this.heldFlag = false;   // flag to check if a piece has been held
+        this.over = false;       // set once the game ends; ignores input after that
 
         // Initialize the game with random pieces
         this.nextPiece = new (pieces.random())(this.cells, this.next, this.held);
-        console.log(this.nextPiece.held);
-        console.log(this.held);
         this.nextPiece.draw(this.nextPiece.display, this.nextPiece.next);
         this.currentPiece = new (pieces.random())(this.cells, this.next, this.held);
         this.currentPiece.draw(this.currentPiece.rotations[this.currentPiece.index], this.currentPiece.cells, this.currentPiece.position);
     }
-    
-    // Game tick
-    tick() 
+
+    // Game tick (also used for soft drop with the down arrow)
+    tick()
     {
-        // Move the current piece down, check for game over, clear lines, and update score 
-        const moved = this.currentPiece.moveDown();
-        this.checkGameOver();
+        if (this.over) return;
+
+        // Move the current piece down; nothing else to do if it moved
+        if (this.currentPiece.moveDown()) return;
+
+        // The piece locked. Clear lines and spawn the next piece right away, so the
+        // locked piece can never be moved again (that used to leave invisible blocks)
         this.clearLines();
         this.updateScore();
-
-        // If the piece can't move down, create a new piece
-        if (!moved)
-        {
-
-            // Move next piece to current and create a new next piece
-            this.currentPiece = this.nextPiece; 
-            this.currentPiece.draw(this.currentPiece.rotations[this.currentPiece.index], this.currentPiece.cells, this.currentPiece.position);
-            this.nextPiece.erase(this.nextPiece.display, this.nextPiece.next);
-            this.nextPiece = new (pieces.random())(this.cells, this.next, this.held);
-            this.nextPiece.draw(this.nextPiece.display, this.nextPiece.next);
-
-            this.heldFlag = false; // reset held flag for next piece
-        }
+        this.checkGameOver();
+        if (!this.over) this.spawnNextPiece();
     }
+
+    // Move next piece to current and create a new next piece
+    spawnNextPiece()
+    {
+        this.currentPiece = this.nextPiece;
+        this.nextPiece.erase(this.nextPiece.display, this.nextPiece.next);
+        this.nextPiece = new (pieces.random())(this.cells, this.next, this.held);
+        this.nextPiece.draw(this.nextPiece.display, this.nextPiece.next);
+        this.heldFlag = false; // reset held flag for next piece
+
+        // No room to spawn: the stack has reached the top
+        if (!this.currentPiece.isValidPosition()) this.gameOver();
+
+        this.currentPiece.draw(this.currentPiece.rotations[this.currentPiece.index], this.currentPiece.cells, this.currentPiece.position);
+    }
+
+    // Player input, ignored once the game is over
+    moveLeft()  { if (!this.over) this.currentPiece.moveLeft(); }
+    moveRight() { if (!this.over) this.currentPiece.moveRight(); }
+    rotate()    { if (!this.over) this.currentPiece.rotate(); }
+    softDrop()  { this.tick(); }
 
     // Check for completed lines
     clearLines() 
@@ -136,37 +148,35 @@ class Game
     // method to hold the current piece
     holdPiece() 
     {
-        if (this.heldFlag) return; // can't hold again until next piece is placed
+        if (this.over || this.heldFlag) return; // can't hold again until next piece is placed
 
         this.currentPiece.erase(this.currentPiece.rotations[this.currentPiece.index], this.currentPiece.cells, this.currentPiece.position);
 
-        if (this.heldPiece) 
-        {
-            this.heldPiece.erase(this.heldPiece.display, this.held);
+        // The piece going into hold always comes back out at the top, unrotated
+        // (before, the first held piece kept the spot it had fallen to)
+        const goingIntoHold = this.currentPiece;
+        goingIntoHold.position = 4;
+        goingIntoHold.index = 0;
 
+        if (this.heldPiece)
+        {
             // Swap current piece with held piece
-            const temp = this.currentPiece;
+            this.heldPiece.erase(this.heldPiece.display, this.held);
             this.currentPiece = this.heldPiece;
-            this.heldPiece = temp;
-            this.heldPiece.draw(this.heldPiece.display, this.heldPiece.held);
-
-            // reset held piece position and index
-            this.heldPiece.position = 4; // reset to starting position
-            this.heldPiece.index = 0; // reset rotation index
-        } 
-        else 
+        }
+        else
         {
-            // If no held piece, just set the current piece as held
+            // If no held piece, the next piece becomes current
             this.nextPiece.erase(this.nextPiece.display, this.nextPiece.next);
-
-            this.heldPiece = this.currentPiece;
-            this.heldPiece.draw(this.heldPiece.display, this.heldPiece.held);
-
             this.currentPiece = this.nextPiece;
             this.nextPiece = new (pieces.random())(this.cells, this.next, this.held);
             this.nextPiece.draw(this.nextPiece.display, this.nextPiece.next);
         }
-  
+
+        this.heldPiece = goingIntoHold;
+        this.heldPiece.draw(this.heldPiece.display, this.held);
+
+        if (!this.currentPiece.isValidPosition()) this.gameOver();
         this.currentPiece.draw(this.currentPiece.rotations[this.currentPiece.index], this.currentPiece.cells, this.currentPiece.position);
 
         // Set flag to prevent holding again until next piece is placed
@@ -174,14 +184,22 @@ class Game
     }
 
     // check for game over
-    checkGameOver() 
+    checkGameOver()
     {
         // If the top row has any taken cells, game over
-        if (this.cells.slice(0, 10).some(cell => cell.classList.contains('taken'))) 
+        if (this.cells.slice(0, 10).some(cell => cell.classList.contains('taken')))
         {
-            clearInterval(this.intervalId);
-            alert('Game Over! Your score: ' + this.score);
+            this.gameOver();
         }
+    }
+
+    gameOver()
+    {
+        if (this.over) return;
+        this.over = true;
+        clearInterval(this.intervalId);
+        // let the last piece render before the alert blocks the page
+        setTimeout(() => alert('Game Over! Your score: ' + this.score), 50);
     }
 }
 

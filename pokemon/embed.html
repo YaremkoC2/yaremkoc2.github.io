@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pokémon Catcher Mini</title>
+  <style>
+    /* Sized in vmin so everything scales with the square iframe it lives in */
+    html, body {
+      margin: 0;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      user-select: none;
+    }
+
+    body {
+      display: flex;
+      flex-direction: column;
+      background: linear-gradient(#cfe9ff 0%, #e9f6ff 55%, #9ed37a 55%, #7cbf5a 100%);
+      color: #1f2937;
+    }
+
+    #hud {
+      display: flex;
+      justify-content: space-between;
+      padding: 3vmin 4vmin;
+      font-size: 4.2vmin;
+      font-weight: 600;
+    }
+
+    #stage {
+      position: relative;
+      flex: 1;
+      cursor: pointer;
+    }
+
+    #sprite {
+      position: absolute;
+      left: 50%;
+      top: 48%;
+      width: 46vmin;
+      height: 46vmin;
+      transform: translate(-50%, -50%);
+      image-rendering: pixelated;
+      transition: opacity 0.2s;
+    }
+
+    #ring {
+      position: absolute;
+      left: 50%;
+      top: 48%;
+      width: 50vmin;
+      height: 50vmin;
+      border: 1vmin solid #9ca3af;
+      border-radius: 50%;
+      box-sizing: border-box;
+      pointer-events: none;
+    }
+    #ring.great { border-color: #f59e0b; }
+    #ring.excellent { border-color: #10b981; }
+
+    #ball {
+      position: absolute;
+      left: 50%;
+      bottom: 2vmin;
+      width: 9vmin;
+      height: 9vmin;
+      opacity: 0;
+      pointer-events: none;
+      image-rendering: pixelated;
+    }
+    #ball.throwing { animation: throw 0.45s ease-out; }
+
+    #grade {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 4%;
+      text-align: center;
+      font-size: 6vmin;
+      font-weight: 700;
+      color: #047857;
+      opacity: 0;
+      pointer-events: none;
+    }
+    #grade.show { animation: grade 0.8s; }
+
+    .shake { animation: shake 0.35s; }
+    .gone { opacity: 0; }
+
+    #footer {
+      padding: 2.5vmin 4vmin 3.5vmin;
+      font-size: 4vmin;
+      color: #14361a;
+    }
+
+    #msg {
+      min-height: 5vmin;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    #auto {
+      display: flex;
+      align-items: center;
+      gap: 2vmin;
+      margin-top: 1.5vmin;
+      font-size: 3.4vmin;
+    }
+
+    #auto-bar {
+      flex: 1;
+      height: 1.6vmin;
+      background: rgba(255, 255, 255, 0.5);
+      border-radius: 1vmin;
+      overflow: hidden;
+    }
+
+    #auto-fill {
+      height: 100%;
+      width: 0;
+      background: #1f2937;
+    }
+
+    @keyframes throw {
+      0%   { opacity: 1; transform: translate(-50%, 0) scale(1.2); }
+      70%  { opacity: 1; transform: translate(-50%, -38vmin) scale(0.8) rotate(360deg); }
+      100% { opacity: 0; transform: translate(-50%, -38vmin) scale(0.6) rotate(400deg); }
+    }
+    @keyframes shake {
+      0%, 100% { transform: translate(-50%, -50%); }
+      25% { transform: translate(-56%, -50%) rotate(-6deg); }
+      75% { transform: translate(-44%, -50%) rotate(6deg); }
+    }
+    @keyframes grade {
+      0% { opacity: 0; transform: translateY(2vmin); }
+      20% { opacity: 1; transform: translateY(0); }
+      100% { opacity: 0; transform: translateY(-3vmin); }
+    }
+  </style>
+  <script src="embed.js" defer></script>
+</head>
+<body>
+  <div id="hud">
+    <span>Caught <span id="caught">0</span></span>
+    <span>Pokédex <span id="dex">0</span></span>
+  </div>
+  <div id="stage" title="Click to throw a Poké Ball">
+    <div id="ring"></div>
+    <img id="sprite" src="" alt="">
+    <img id="ball" src="https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/poke-ball.png" alt="">
+    <div id="grade"></div>
+  </div>
+  <div id="footer">
+    <div id="msg">Click the Pokémon to throw!</div>
+    <div id="auto"><span>Auto-thrower</span><div id="auto-bar"><div id="auto-fill"></div></div></div>
+  </div>
+</body>
+</html>

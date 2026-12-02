@@ -196,11 +196,10 @@ ul.about-box {
     border: none;
 }
 
-/* square Tetris preview on the Lab page; the game inside scales to fit */
-.project-media iframe.tetris-embed {
+/* square game previews on the Lab page; the game inside scales to fit */
+.project-media iframe.lab-embed {
     width: min(100%, 360px);
     aspect-ratio: 1;
-    background: #111;
 }
 
 .project-description {

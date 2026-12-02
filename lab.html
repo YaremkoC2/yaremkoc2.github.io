@@ -6,40 +6,14 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Cole Yaremko | Lab</title>
     <link rel="stylesheet" href="css/pageStyle.css">
-    <script src="js/script.js" defer></script>
     <script src="js/drawingDemo.js" defer></script>
     <script src="js/logicDemo.js" type="module" defer></script>
     <link rel="shortcut icon" type="image/x-icon" href="favicon.ico?">
 </head>
 <body>
     <header>
-        <nav class="navBar">
+        <nav class="navBar" id="site-nav" aria-label="Site">
             <h1 class="title"><a href="index.html">Cole Yaremko</a></h1>
-            
-            <div class="navBox" id="projects" data-link="projects.html">
-                <img src="img/code.png" alt="code.png" class="navImg">
-                <p>Projects</p>
-            </div>
-
-            <div class="navBox" id="github" data-link="https://github.com/YaremkoC2">
-                <img src="img/github.png" alt="github.png" class="navImg">
-                <p>GitHub</p>
-            </div>
-
-            <div class="navBox" id="resume" data-link="cyaremko_resume.pdf">
-                <img src="img/resume.png" alt="resume.png" class="navImg">
-                <p>Resume</p>
-            </div>
-
-            <div class="navBox" id="linkedin" data-link="https://linkedin.com/in/cole-yaremko-562261334">
-                <img src="img/LinkedIn.png" alt="LinkedIn.png" class="navImg">
-                <p>LinkedIn</p>
-            </div>
-
-            <div class="navBox" id="about" data-link="about.html">
-                <img src="img/user.png" alt="about.png" class="navImg">
-                <p>About Me</p>
-            </div>
         </nav>
     </header>
 
@@ -58,13 +32,11 @@
 
         <div class="project-box">
             <div class="project-media">
-                <div style="position: relative; width: 100%; padding-top: 100%; overflow: hidden; border-radius: 8px;">
-                    <iframe 
-                        src="tetris/embed.html" 
-                        title="Mini Tetris"
-                        style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; border: none; border-radius: 8px;">
-                    </iframe>
-                </div>
+                <iframe
+                    src="tetris/embed.html"
+                    title="Mini Tetris"
+                    class="tetris-embed">
+                </iframe>
             </div>
             <div class="project-description">
                 <h4>DOM Tetris</h4>
@@ -74,7 +46,7 @@
                     No mobile support yet, but it works well on desktop browsers.
                 </p>
                 <p>
-                    <a href="tetris/tetris.html" target="_blank" style="color: #FF6B6B; text-decoration: underline;">Open Full Game ↗</a>
+                    <a href="tetris/tetris.html" target="_blank" class="ext-link">Open Full Game ↗</a>
                 </p>
             </div>
         </div>
@@ -92,7 +64,7 @@
                     Drawing segments are managed using a custom linked list data structure, enabling features like undo, line reduction, and performance-efficient rendering.
                 </p>
                 <p>
-                    <a href="drawer/canvas.html" target="_blank" style="color: #FF6B6B; text-decoration: underline;">Open Full Drawer ↗</a>
+                    <a href="drawer/canvas.html" target="_blank" class="ext-link">Open Full Drawer ↗</a>
                 </p>
             </div>
         </div>
@@ -110,7 +82,7 @@
                     designed to help visualize how logic gates function and interact in real time.
                 </p>
                 <p>
-                    <a href="logic/gates.html" target="_blank" style="color: #FF6B6B; text-decoration: underline;">Open Simulator ↗</a>
+                    <a href="logic/gates.html" target="_blank" class="ext-link">Open Simulator ↗</a>
                 </p>
             </div>
         </div>
@@ -135,10 +107,13 @@
                     and clear entire lists. Task data persists using localStorage, so the list remains across page reloads.
                 </p>
                 <p>
-                    <a href="todo/list.html" target="_blank" style="color: #FF6B6B; text-decoration: underline;">Open To Do List ↗</a>
+                    <a href="todo/list.html" target="_blank" class="ext-link">Open To Do List ↗</a>
                 </p>
             </div>
         </div>
     </main>
+
+    <footer id="site-footer"></footer>
+    <script src="js/site.js"></script>
 </body>
 </html>

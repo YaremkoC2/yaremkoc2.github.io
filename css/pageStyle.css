@@ -1,92 +1,177 @@
-/* Colour palette - Watermelon: #FF6B6B Golden Yellow: #FFD93D Mint Green: #6BCB77 Slate Navy: #2B2E4A Background: #FAF9F6 */
+/* Colour palette "Ink and indigo" - Ink: #0F172A Indigo: #4F46E5 Cyan: #06B6D4 Background: #F8FAFC */
 /* Import Fonts */
 @import url('https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&family=Poppins:ital,wght@0,100;0,200;0,300;0,400;0,500;0,600;0,700;0,800;0,900;1,100;1,200;1,300;1,400;1,500;1,600;1,700;1,800;1,900&display=swap');
 @import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&display=swap');
 
-/* Mobile first styling */
-body {
-    background-color: #FAF9F6;
+:root {
+    --navy: #0F172A;          /* main text colour (ink) */
+    --accent: #4F46E5;
+    --accent-text: #4338CA;   /* slightly deeper indigo for text links */
+    --accent-2: #06B6D4;
+    --bg: #F8FAFC;
+    --card: #FFFFFF;
+    --line: #E2E8F0;
+    --muted: #5B6475;
+    --tint: #EEF0FE;
+    --brand-gradient: linear-gradient(90deg, #4F46E5, #06B6D4);
+    --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06), 0 2px 8px rgba(15, 23, 42, 0.05);
+    --shadow-md: 0 4px 16px rgba(15, 23, 42, 0.10);
 }
 
-.title a {
-    font-family: 'Bebas Neue', sans-serif;
-    text-decoration: none;
-    color: #2B2E4A;
-    letter-spacing: 0.05em;
+/* ---------- Base ---------- */
+body {
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    background-color: var(--bg);
+    color: var(--navy);
+    font-family: "Inter", sans-serif;
+    line-height: 1.65;
+}
+
+main {
+    flex: 1;
+}
+
+p {
+    font-family: "Inter", sans-serif;
+    font-optical-sizing: auto;
+    color: var(--navy);
+}
+
+/* ---------- Header / nav ---------- */
+header {
+    background: var(--card);
+    box-shadow: 0 1px 0 var(--line);
+}
+
+/* thin brand stripe along the top keeps a bit of the old colour */
+header::before {
+    content: "";
+    display: block;
+    height: 4px;
+    background: var(--brand-gradient);
 }
 
 .navBar {
     display: flex;
+    align-items: center;
     justify-content: center;
-    gap: 20px;
-    padding: 10px 0;
-    background: linear-gradient(90deg, #FFD93D, #FF6B6B);
     flex-wrap: wrap;
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
+    gap: 4px;
+    padding: 6px 16px;
+}
+
+.title {
+    flex-basis: 100%;   /* own row on phones */
+    margin: 6px 0 2px;
+    text-align: center;
+    line-height: 1;
+}
+
+.title a {
+    font-family: 'Bebas Neue', sans-serif;
+    font-weight: 400;
+    font-size: 2.1rem;
+    text-decoration: none;
+    color: var(--navy);
+    letter-spacing: 0.05em;
 }
 
 .navBox {
     display: flex;
     flex-direction: column;
     align-items: center;
-    text-decoration: none;
-    color: #2B2E4A;
-    padding: 10px;
-    transition: transform 0.2s, box-shadow 0.2s;
+    gap: 2px;
+    padding: 6px 12px;
     border-radius: 8px;
+    text-decoration: none;
+    color: var(--navy);
+    transition: background-color 0.15s, color 0.15s;
 }
 
 .navBox:hover {
-    transform: scale(1.05);
-    background: linear-gradient(135deg, #6BCB77, #FFD93D);
-    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+    background-color: var(--tint);
+}
+
+.navBox:hover p {
+    color: var(--accent-text);
 }
 
 .navBox p {
-    font-family: 'Inter', sans-serif;
-    font-size: 14px;
-    margin-top: 5px;
+    margin: 0;
+    font-size: 0.8rem;
+    font-weight: 500;
+    transition: color 0.15s;
 }
 
 .navImg {
-    width: 32px;
-    height: 32px;
+    width: 24px;
+    height: 24px;
+    opacity: 0.85;
 }
 
-p {
-    font-family: "Inter", sans-serif;
-    font-optical-sizing: auto;
-    font-style: normal;
-    color: #2B2E4A;
+/* ---------- Page content ---------- */
+.about,
+.projects {
+    display: grid;
+    grid-template-columns: 1fr;
+    align-content: start;
+    gap: 1.25rem;
+    width: 100%;
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 2rem 16px 3rem;
+    box-sizing: border-box;
 }
 
 h3, h4 {
     font-family: "Poppins", sans-serif;
     font-weight: 600;
-    border-bottom: 2px solid #FF6B6B;
-    padding-bottom: 0.5rem;
-    color: #2B2E4A;
+    color: var(--navy);
 }
 
-.about-box {
-    border-left: 6px solid #FF6B6B;
-    padding: 1rem;
-    border-radius: 8px;
-    box-shadow: 0 1px 5px rgba(0, 0, 0, 0.05);
-    background-color: #FFF1E0;
-    color: #2B2E4A;
+/* page title, e.g. "Projects" */
+main > h3 {
+    font-size: 1.75rem;
+    margin: 0 0 0.25rem;
+    padding-bottom: 0.6rem;
+    position: relative;
+}
+
+main > h3::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    width: 56px;
+    height: 4px;
+    border-radius: 2px;
+    background: var(--brand-gradient);
+}
+
+/* ---------- Cards ---------- */
+.about-box,
+.project-box {
+    margin: 0;
+    padding: 1.5rem;
+    background-color: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    box-shadow: var(--shadow-sm);
+    color: var(--navy);
+}
+
+ul.about-box {
+    padding-left: 2.75rem;
+    line-height: 1.9;
 }
 
 .project-box {
-    border-left: 6px solid #FF6B6B;
-    padding: 1rem;
-    border-radius: 8px;
-    box-shadow: 0 1px 5px rgba(0, 0, 0, 0.05);
-    background-color: #FFF1E0;
     display: flex;
     flex-direction: column;
-    gap: 1rem;
-    color: #2B2E4A;
+    gap: 1.25rem;
 }
 
 .project-media {
@@ -109,59 +194,115 @@ h3, h4 {
     width: 100%;
     aspect-ratio: 16 / 9;
     border: none;
-    border-radius: 8px;
+}
+
+/* square Tetris preview on the Lab page; the game inside scales to fit */
+.project-media iframe.tetris-embed {
+    width: min(100%, 360px);
+    aspect-ratio: 1;
+    background: #111;
 }
 
 .project-description {
     font-size: 1rem;
-    line-height: 1.5;
-    color: #2B2E4A;
+    color: var(--navy);
 }
 
 .project-description h4 {
-    margin-top: 0;
-    color: #FF6B6B;
+    margin: 0 0 0.5rem;
+    font-size: 1.15rem;
 }
 
+.project-description p {
+    margin: 0 0 0.85rem;
+}
+
+.project-description p:last-child {
+    margin-bottom: 0;
+}
+
+/* ---------- Links ---------- */
+.ext-link,
+footer a {
+    color: var(--accent-text);
+    font-weight: 500;
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 3px;
+}
+
+.ext-link:hover,
+footer a:hover {
+    text-decoration-thickness: 2px;
+}
+
+.navBox:focus-visible,
+.title a:focus-visible,
+.ext-link:focus-visible,
+footer a:focus-visible {
+    outline: 2px solid var(--navy);
+    outline-offset: 2px;
+    border-radius: 4px;
+}
+
+/* ---------- To do preview (Lab) ---------- */
 .taskItem {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0.5rem 0.8rem;
-  border-radius: 8px;
-  margin-bottom: 0.4rem;
-  background: #fdf7e0;
-  color: #2B2E4A;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.5rem 0.8rem;
+    border-radius: 8px;
+    margin-bottom: 0.4rem;
+    background: var(--tint);
+    color: var(--navy);
 }
 
 .taskContent {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  flex: 1;
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    flex: 1;
 }
 
 .taskLabel {
-  flex: 1;
-  font-family: "Inter", sans-serif;
+    flex: 1;
+    font-family: "Inter", sans-serif;
 }
 
 .taskCheckbox {
-  width: 18px;
-  height: 18px;
-  pointer-events: none;
+    width: 18px;
+    height: 18px;
+    pointer-events: none;
 }
 
-/* Styling for desktops */
+/* ---------- Footer ---------- */
+footer {
+    text-align: center;
+    padding: 1.25rem 16px;
+    border-top: 1px solid var(--line);
+    font-size: 0.85rem;
+    color: var(--muted);
+}
+
+/* ---------- Desktop ---------- */
 @media screen and (min-width: 800px) {
-    .about,
-    .projects {
-        display: grid;
-        grid-template-columns: 1fr;
-        gap: 0.5rem;
-        padding: 2rem;
-        max-width: 800px;
-        margin: 0 auto;
+    /* nav stays at the top while scrolling on desktop */
+    header {
+        position: sticky;
+        top: 0;
+        z-index: 10;
+    }
+
+    /* title on the left, links on the right, lined up with the content */
+    .navBar {
+        justify-content: flex-start;
+        padding: 6px max(16px, calc((100% - 900px) / 2 + 16px));
+    }
+
+    .title {
+        flex-basis: auto;
+        margin: 0 auto 0 0;
+        text-align: left;
     }
 
     .project-box {
@@ -169,7 +310,8 @@ h3, h4 {
         gap: 2rem;
     }
 
-    .project-media, .project-description {
+    .project-media,
+    .project-description {
         flex: 1;
     }
 }

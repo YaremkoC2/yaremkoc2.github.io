@@ -6,28 +6,36 @@
   <title>Tetris Mini</title>
   <link rel="stylesheet" href="tetris.css" />
   <style>
-    body {
+    html, body {
       margin: 0;
       padding: 0;
+      height: 100%;
+      overflow: hidden;
       background-color: #111;
       color: #fff;
-      height: 100vh;
-      display: flex;
-      justify-content: center;
-      align-items: flex-start;
     }
 
+    body {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
+    /* Scales to whatever box the iframe gives it (largest square that fits) */
     #tetris-grid {
         display: grid;
-        grid-template-columns: repeat(10, 35px);
-        width: 350px; 
+        grid-template-columns: repeat(10, 1fr);
+        grid-template-rows: repeat(10, 1fr);
+        width: min(100vw, 100vh);
+        height: min(100vw, 100vh);
+        box-sizing: border-box;
         border: 2px solid #444;
         background-color: #222;
     }
 
     .cell {
-        width: 35px;
-        height: 35px;
+        width: auto;
+        height: auto;
         border: 1px solid #555;
         box-sizing: border-box;
         background-color: #333;

@@ -11,6 +11,8 @@
     { href: "lab.html", label: "Lab", img: "img/lab.png" },
   ];
 
+  const EMAIL = "yaremkoc2@gmail.com";
+
   const page = location.pathname.split("/").pop() || "index.html";
 
   const nav = document.getElementById("site-nav");
@@ -40,6 +42,6 @@
   if (footer) {
     footer.innerHTML =
       `© ${new Date().getFullYear()} Cole Yaremko. All rights reserved. ` +
-      `<a href="credits.html">Credits</a>`;
+      `<a href="mailto:${EMAIL}">${EMAIL}</a> · <a href="credits.html">Credits</a>`;
   }
 })();

@@ -180,9 +180,34 @@ main > h3::after {
 }
 
 /* first About paragraph reads as an intro */
-.about .about-box:first-of-type {
+.about p.about-box:first-of-type {
     font-size: 1.125rem;
     border-left: 4px solid var(--accent);
+}
+
+/* "Get in touch" card at the end of About */
+.contact-box {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem 1.5rem;
+    background: var(--tint);
+    border-color: #C7CBF7;
+}
+
+.contact-box p {
+    margin: 0;
+    font-weight: 500;
+}
+
+.contact-box .ext-link {
+    background: var(--accent);
+    color: #FFFFFF;
+}
+
+.contact-box .ext-link:hover {
+    background: var(--accent-text);
 }
 
 ul.about-box {

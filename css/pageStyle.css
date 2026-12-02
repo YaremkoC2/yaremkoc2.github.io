@@ -1,21 +1,26 @@
 /* Colour palette "Ink and indigo" - Ink: #0F172A Indigo: #4F46E5 Cyan: #06B6D4 Background: #F8FAFC */
-/* Import Fonts */
-@import url('https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&family=Poppins:ital,wght@0,100;0,200;0,300;0,400;0,500;0,600;0,700;0,800;0,900;1,100;1,200;1,300;1,400;1,500;1,600;1,700;1,800;1,900&display=swap');
-@import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&display=swap');
+/* Fonts: Space Grotesk for headings and the name, Inter for body text */
+@import url('https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..700&family=Space+Grotesk:wght@500;600;700&display=swap');
 
 :root {
-    --navy: #0F172A;          /* main text colour (ink) */
+    --ink: #0F172A;
+    --ink-2: #1E293B;
+    --navy: #0F172A;          /* main text colour (kept for older rules) */
     --accent: #4F46E5;
-    --accent-text: #4338CA;   /* slightly deeper indigo for text links */
+    --accent-text: #4338CA;
     --accent-2: #06B6D4;
     --bg: #F8FAFC;
+    --panel: #F1F5F9;         /* tinted panel behind project media */
     --card: #FFFFFF;
     --line: #E2E8F0;
     --muted: #5B6475;
     --tint: #EEF0FE;
+    --on-dark: #E2E8F0;
+    --on-dark-muted: #94A3B8;
     --brand-gradient: linear-gradient(90deg, #4F46E5, #06B6D4);
-    --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06), 0 2px 8px rgba(15, 23, 42, 0.05);
-    --shadow-md: 0 4px 16px rgba(15, 23, 42, 0.10);
+    --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05), 0 4px 12px rgba(15, 23, 42, 0.04);
+    --shadow-md: 0 12px 32px rgba(15, 23, 42, 0.10);
+    --heading: "Space Grotesk", "Inter", sans-serif;
 }
 
 /* ---------- Base ---------- */
@@ -25,9 +30,11 @@ body {
     display: flex;
     flex-direction: column;
     background-color: var(--bg);
-    color: var(--navy);
+    color: var(--ink);
     font-family: "Inter", sans-serif;
-    line-height: 1.65;
+    font-size: 1rem;
+    line-height: 1.7;
+    -webkit-font-smoothing: antialiased;
 }
 
 main {
@@ -36,22 +43,14 @@ main {
 
 p {
     font-family: "Inter", sans-serif;
-    font-optical-sizing: auto;
-    color: var(--navy);
+    color: var(--ink);
 }
 
-/* ---------- Header / nav ---------- */
+/* ---------- Header / nav (dark bar) ---------- */
 header {
-    background: var(--card);
-    box-shadow: 0 1px 0 var(--line);
-}
-
-/* thin brand stripe along the top keeps a bit of the old colour */
-header::before {
-    content: "";
-    display: block;
-    height: 4px;
-    background: var(--brand-gradient);
+    background: var(--ink);
+    border-bottom: 2px solid transparent;
+    border-image: var(--brand-gradient) 1;
 }
 
 .navBar {
@@ -59,94 +58,108 @@ header::before {
     align-items: center;
     justify-content: center;
     flex-wrap: wrap;
-    gap: 4px;
-    padding: 6px 16px;
+    gap: 2px;
+    padding: 10px 16px;
 }
 
 .title {
     flex-basis: 100%;   /* own row on phones */
-    margin: 6px 0 2px;
+    margin: 4px 0 6px;
     text-align: center;
     line-height: 1;
 }
 
 .title a {
-    font-family: 'Bebas Neue', sans-serif;
-    font-weight: 400;
-    font-size: 2.1rem;
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    font-family: var(--heading);
+    font-weight: 700;
+    font-size: 1.3rem;
+    letter-spacing: -0.01em;
     text-decoration: none;
-    color: var(--navy);
-    letter-spacing: 0.05em;
+    color: #FFFFFF;
+}
+
+/* small gradient mark before the name */
+.title a::before {
+    content: "";
+    width: 14px;
+    height: 14px;
+    border-radius: 4px;
+    background: var(--brand-gradient);
 }
 
 .navBox {
     display: flex;
-    flex-direction: column;
     align-items: center;
-    gap: 2px;
-    padding: 6px 12px;
+    gap: 8px;
+    padding: 7px 12px;
     border-radius: 8px;
     text-decoration: none;
-    color: var(--navy);
+    color: var(--on-dark);
     transition: background-color 0.15s, color 0.15s;
 }
 
 .navBox:hover {
-    background-color: var(--tint);
-}
-
-.navBox:hover p {
-    color: var(--accent-text);
+    background-color: rgba(255, 255, 255, 0.08);
+    color: #FFFFFF;
 }
 
 .navBox p {
     margin: 0;
-    font-size: 0.8rem;
+    font-size: 0.875rem;
     font-weight: 500;
-    transition: color 0.15s;
+    color: inherit;
 }
 
+/* the icons are black PNGs; invert them for the dark bar */
 .navImg {
-    width: 24px;
-    height: 24px;
-    opacity: 0.85;
+    width: 18px;
+    height: 18px;
+    filter: invert(1);
+    opacity: 0.75;
+}
+
+.navBox:hover .navImg {
+    opacity: 1;
 }
 
 /* ---------- Page content ---------- */
 .about,
 .projects {
     display: grid;
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     align-content: start;
-    gap: 1.25rem;
+    gap: 1.5rem;
     width: 100%;
-    max-width: 900px;
+    max-width: 1000px;
     margin: 0 auto;
-    padding: 2rem 16px 3rem;
+    padding: 3rem 16px 4rem;
     box-sizing: border-box;
 }
 
 h3, h4 {
-    font-family: "Poppins", sans-serif;
+    font-family: var(--heading);
     font-weight: 600;
-    color: var(--navy);
+    color: var(--ink);
+    letter-spacing: -0.015em;
 }
 
 /* page title, e.g. "Projects" */
 main > h3 {
-    font-size: 1.75rem;
-    margin: 0 0 0.25rem;
-    padding-bottom: 0.6rem;
-    position: relative;
+    font-size: clamp(2.2rem, 5vw, 3rem);
+    line-height: 1.1;
+    margin: 0 0 0.5rem;
+    font-weight: 700;
 }
 
 main > h3::after {
     content: "";
-    position: absolute;
-    left: 0;
-    bottom: 0;
-    width: 56px;
+    display: block;
+    width: 48px;
     height: 4px;
+    margin-top: 0.9rem;
     border-radius: 2px;
     background: var(--brand-gradient);
 }
@@ -155,65 +168,93 @@ main > h3::after {
 .about-box,
 .project-box {
     margin: 0;
-    padding: 1.5rem;
     background-color: var(--card);
     border: 1px solid var(--line);
-    border-radius: 12px;
+    border-radius: 16px;
     box-shadow: var(--shadow-sm);
-    color: var(--navy);
+    color: var(--ink);
+}
+
+.about-box {
+    padding: 1.75rem 2rem;
+}
+
+/* first About paragraph reads as an intro */
+.about .about-box:first-of-type {
+    font-size: 1.125rem;
+    border-left: 4px solid var(--accent);
 }
 
 ul.about-box {
-    padding-left: 2.75rem;
+    padding-left: 3rem;
     line-height: 1.9;
 }
 
 .project-box {
-    display: flex;
-    flex-direction: column;
-    gap: 1.25rem;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    overflow: hidden;
+    transition: box-shadow 0.2s, border-color 0.2s, transform 0.2s;
+}
+
+.project-box:hover {
+    border-color: #C7CBF7;
+    box-shadow: var(--shadow-md);
 }
 
 .project-media {
-    width: 100%;
-    max-height: 400px;
-    overflow: hidden;
     display: flex;
     justify-content: center;
     align-items: center;
+    padding: 1.5rem;
+    background: var(--panel);
+    border-bottom: 1px solid var(--line);
 }
 
-.project-media img,
-.project-media iframe {
+.project-media img {
     max-width: 100%;
-    max-height: 100%;
-    border-radius: 8px;
+    max-height: 320px;
+    object-fit: contain;
+    border-radius: 10px;
 }
 
 .project-media iframe {
     width: 100%;
     aspect-ratio: 16 / 9;
     border: none;
+    border-radius: 10px;
 }
 
 /* square game previews on the Lab page; the game inside scales to fit */
 .project-media iframe.lab-embed {
     width: min(100%, 360px);
     aspect-ratio: 1;
+    box-shadow: var(--shadow-sm);
+}
+
+/* the Lab canvases have an inline black border; soften it */
+.project-media canvas {
+    max-width: 100%;
+    border-color: var(--line) !important;
+    border-radius: 10px;
+    box-shadow: var(--shadow-sm);
 }
 
 .project-description {
+    padding: 1.75rem 2rem;
     font-size: 1rem;
-    color: var(--navy);
+    color: var(--ink);
 }
 
 .project-description h4 {
-    margin: 0 0 0.5rem;
-    font-size: 1.15rem;
+    margin: 0 0 0.75rem;
+    font-size: 1.4rem;
+    line-height: 1.25;
 }
 
 .project-description p {
-    margin: 0 0 0.85rem;
+    margin: 0 0 1rem;
+    color: #334155;
 }
 
 .project-description p:last-child {
@@ -221,39 +262,75 @@ ul.about-box {
 }
 
 /* ---------- Links ---------- */
-.ext-link,
-footer a {
+/* "Open ... ↗" links are small pill buttons */
+.ext-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 16px;
+    border-radius: 999px;
+    background: var(--tint);
     color: var(--accent-text);
+    font-weight: 600;
+    font-size: 0.9rem;
+    text-decoration: none;
+    transition: background-color 0.15s, color 0.15s;
+}
+
+.ext-link:hover {
+    background: var(--accent);
+    color: #FFFFFF;
+}
+
+/* links inside a list (Credits) stay as plain text links */
+li .ext-link {
+    display: inline;
+    padding: 0;
+    background: none;
     font-weight: 500;
+    font-size: inherit;
     text-decoration: underline;
-    text-decoration-thickness: 1px;
     text-underline-offset: 3px;
 }
 
-.ext-link:hover,
-footer a:hover {
-    text-decoration-thickness: 2px;
+li .ext-link:hover {
+    background: none;
+    color: var(--accent);
+}
+
+footer a {
+    color: var(--accent-text);
+    font-weight: 500;
+    text-underline-offset: 3px;
 }
 
 .navBox:focus-visible,
-.title a:focus-visible,
+.title a:focus-visible {
+    outline: 2px solid var(--accent-2);
+    outline-offset: 2px;
+}
+
 .ext-link:focus-visible,
 footer a:focus-visible {
-    outline: 2px solid var(--navy);
-    outline-offset: 2px;
-    border-radius: 4px;
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
 }
 
 /* ---------- To do preview (Lab) ---------- */
+.together h3 {
+    margin-top: 0;
+}
+
 .taskItem {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 0.5rem 0.8rem;
-    border-radius: 8px;
+    padding: 0.6rem 0.9rem;
+    border-radius: 10px;
     margin-bottom: 0.4rem;
-    background: var(--tint);
-    color: var(--navy);
+    background: var(--card);
+    border: 1px solid var(--line);
+    color: var(--ink);
 }
 
 .taskContent {
@@ -272,12 +349,13 @@ footer a:focus-visible {
     width: 18px;
     height: 18px;
     pointer-events: none;
+    accent-color: var(--accent);
 }
 
 /* ---------- Footer ---------- */
 footer {
     text-align: center;
-    padding: 1.25rem 16px;
+    padding: 1.5rem 16px;
     border-top: 1px solid var(--line);
     font-size: 0.85rem;
     color: var(--muted);
@@ -292,10 +370,10 @@ footer {
         z-index: 10;
     }
 
-    /* title on the left, links on the right, lined up with the content */
+    /* name on the left, links on the right, lined up with the content */
     .navBar {
         justify-content: flex-start;
-        padding: 6px max(16px, calc((100% - 900px) / 2 + 16px));
+        padding: 10px max(16px, calc((100% - 1000px) / 2 + 16px));
     }
 
     .title {
@@ -304,13 +382,28 @@ footer {
         text-align: left;
     }
 
+    /* media panel on the left, text on the right */
     .project-box {
-        flex-direction: row;
-        gap: 2rem;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
     }
 
-    .project-media,
+    /* text-only cards (like "What is the Lab?") use the full width */
+    .project-box:not(:has(.project-media)) {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .project-box:hover {
+        transform: translateY(-2px);
+    }
+
+    .project-media {
+        border-bottom: none;
+        border-right: 1px solid var(--line);
+        padding: 2rem;
+    }
+
     .project-description {
-        flex: 1;
+        padding: 2rem 2.25rem;
+        align-self: center;
     }
 }

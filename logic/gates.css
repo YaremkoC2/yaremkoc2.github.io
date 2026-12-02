@@ -1,11 +1,24 @@
-/* Make canvas fill the screen */
+/* Colours match the site's "Ink and indigo" palette */
+:root {
+    --ink: #0F172A;
+    --accent: #4F46E5;
+    --accent-dark: #4338CA;
+    --bg: #F8FAFC;
+    --line: #E2E8F0;
+    --muted: #64748B;
+    --danger: #DC2626;
+}
+
 html, body {
     margin: 0;
     padding: 0;
     overflow: hidden;
     height: 100%;
+    font-family: "Inter", system-ui, sans-serif;
+    color: var(--ink);
 }
 
+/* Full-screen canvas on a faint dot grid */
 #canvas {
     display: block;
     position: absolute;
@@ -13,105 +26,144 @@ html, body {
     left: 0;
     width: 100vw;
     height: 100vh;
-    background-color: aliceblue;
+    background-color: var(--bg);
+    background-image: radial-gradient(#CBD5E1 1px, transparent 1.3px);
+    background-size: 24px 24px;
+    touch-action: none; /* let touch drags move gates instead of scrolling */
     z-index: 0;
 }
 
-/* Floating controls box */
+/* Floating side panel */
 #controlWrapper {
-  position: absolute;
-  top: 1rem;
-  left: 1rem;
-  display: flex;
-  align-items: stretch;
-  transition: transform 0.3s ease;
-  z-index: 10;
+    position: absolute;
+    top: 1rem;
+    left: 1rem;
+    display: flex;
+    align-items: flex-start;
+    transition: transform 0.3s ease;
+    z-index: 10;
 }
 
 #controls {
-  background: rgba(255, 255, 255, 0.95);
-  padding: 1rem;
-  border-radius: 8px 0 8px 8px;
-  box-shadow: 0 4px 8px rgba(0,0,0,0.2);
-  font-family: sans-serif;
-}
-
-#controls.hidden {
-    transform: translateX(-110%);
-    opacity: 0;
-    pointer-events: none;
-}
-
-#toggleTab {
-  background: #444;
-  color: white;
-  writing-mode: vertical-rl;
-  text-orientation: mixed;
-  padding: 0.5rem;
-  border-radius: 0 8px 8px 0;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 1.2rem;
-  user-select: none;
-  transition: background-color 0.2s ease;
-  height: 5%;
-  width: 5%;
-}
-
-#toggleTab:hover {
-  background-color: #222;
-}
-
-#controls label,
-#controls button,
-#controls div {
-    display: block;
-    margin-bottom: 0.75rem;
-    width: 100%;
+    width: 10.5rem;
+    max-height: calc(100vh - 2rem);
+    overflow-y: auto;
     box-sizing: border-box;
+    padding: 1rem;
+    background: rgba(255, 255, 255, 0.96);
+    border: 1px solid var(--line);
+    border-radius: 12px 0 12px 12px;
+    box-shadow: 0 12px 32px rgba(15, 23, 42, 0.12);
+    transition: background-color 0.15s, border-color 0.15s;
 }
 
-/* Inputs inside labels should stretch uniformly */
-#controls input[type="range"],
-#controls input[type="color"] {
-    width: 100%;
-    margin-top: 0.25rem;
+/* a gate is being dragged over the panel: dropping it deletes it */
+#controls.trash {
+    background: #FEF2F2;
+    border-color: var(--danger);
 }
 
-/* Style all buttons consistently */
-#controls button {
-    padding: 0.5rem;
-    font-size: 0.9rem;
-    border: none;
-    background-color: #007acc;
-    color: white;
-    border-radius: 4px;
+#controls h1 {
+    margin: 0 0 0.6rem;
+    font-size: 0.8rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--muted);
+}
+
+.gateGrid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    margin-bottom: 6px;
+}
+
+.gateButton,
+#clearButton {
+    font: inherit;
+    font-size: 0.8rem;
+    font-weight: 600;
+    padding: 0.5rem 0.25rem;
+    border-radius: 8px;
     cursor: pointer;
-    transition: background-color 0.2s ease;
-}
-
-#controls button:hover:not(:disabled) {
-    background-color: #005fa3;
-}
-
-#controls button:disabled {
-    background-color: #cccccc;
-    cursor: not-allowed;
+    transition: background-color 0.15s, border-color 0.15s, color 0.15s;
 }
 
 .gateButton {
-    background: #eee;
-    border: 1px solid #ccc;
-    border-radius: 4px;
-    padding: 0.5rem;
-    text-align: center;
-    font-family: sans-serif;
-    cursor: grab;
-    transition: background-color 0.2s ease;
+    background: #FFFFFF;
+    border: 1px solid var(--line);
+    color: var(--ink);
 }
 
 .gateButton:hover {
-    background-color: #ddd;
+    border-color: var(--accent);
+    color: var(--accent-dark);
+    background: #EEF0FE;
+}
+
+.gateButton.io {
+    background: #EEF0FE;
+    color: var(--accent-dark);
+    border-color: #C7CBF7;
+}
+
+.gateButton.io:hover {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #FFFFFF;
+}
+
+#clearButton {
+    width: 100%;
+    margin-top: 6px;
+    background: transparent;
+    border: 1px solid var(--line);
+    color: var(--muted);
+}
+
+#clearButton:hover {
+    border-color: var(--danger);
+    color: var(--danger);
+}
+
+.hint {
+    margin: 0.85rem 0 0;
+    font-size: 0.72rem;
+    line-height: 1.5;
+    color: var(--muted);
+}
+
+#status {
+    margin: 0.5rem 0 0;
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: var(--danger);
+}
+
+#status:empty {
+    display: none;
+}
+
+#toggleTab {
+    width: 2rem;
+    padding: 0.6rem 0;
+    border: none;
+    border-radius: 0 8px 8px 0;
+    background: var(--ink);
+    color: #FFFFFF;
+    font-size: 1rem;
+    writing-mode: vertical-rl;
+    cursor: pointer;
+    user-select: none;
+    transition: background-color 0.15s;
+}
+
+#toggleTab:hover {
+    background: var(--accent);
+}
+
+button:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
 }

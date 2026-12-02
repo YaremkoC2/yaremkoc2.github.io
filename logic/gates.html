@@ -4,24 +4,37 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Logic Simulator</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="gates.css">
-    <script type="module" src="script.js" defer></script>
+    <script type="module" src="script.js"></script>
 </head>
-    <body>
-        <canvas id="canvas"></canvas>
+<body>
+    <canvas id="canvas"></canvas>
 
-        <div id="controlWrapper">
-            <div id="controls">
-            <div class="gateButton" data-type="AND">AND</div>
-            <div class="gateButton" data-type="OR">OR</div>
-            <div class="gateButton" data-type="XOR">XOR</div>
-            <div class="gateButton" data-type="NAND">NAND</div>
-            <div class="gateButton" data-type="NOR">NOR</div>
-            <div class="gateButton" data-type="XNOR">XNOR</div>
-            <div class="gateButton" data-type="INPUT">INPUT</div>
-            <div class="gateButton" data-type="OUTPUT">OUTPUT</div>
+    <div id="controlWrapper">
+        <div id="controls">
+            <h1>Gates</h1>
+            <div class="gateGrid">
+                <button class="gateButton" data-type="AND">AND</button>
+                <button class="gateButton" data-type="OR">OR</button>
+                <button class="gateButton" data-type="XOR">XOR</button>
+                <button class="gateButton" data-type="NAND">NAND</button>
+                <button class="gateButton" data-type="NOR">NOR</button>
+                <button class="gateButton" data-type="XNOR">XNOR</button>
             </div>
-            <div id="toggleTab">↓</div>
+            <div class="gateGrid">
+                <button class="gateButton io" data-type="INPUT">INPUT</button>
+                <button class="gateButton io" data-type="OUTPUT">OUTPUT</button>
+            </div>
+            <button id="clearButton">Clear</button>
+            <p class="hint">
+                Drag from an output pin to an input pin to wire them. Click an input to flip it.
+                Drag a wire off a pin to remove it. Drop a gate here or right-click it to delete it.
+            </p>
+            <p id="status" role="status"></p>
         </div>
-    </body>
+        <button id="toggleTab" aria-label="Show or hide the panel">↓</button>
+    </div>
+</body>
 </html>

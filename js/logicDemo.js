@@ -1,95 +1,67 @@
-import { Xor, InputNode, OutputNode, setLogicUpdateCallback } from '../logic/gates.js';
+// Lab preview of the logic simulator: two inputs into an XOR gate. Click the inputs to flip them.
+import { Xor, InputNode, OutputNode, simulate, drawCircuit } from '../logic/gates.js';
 
 const canvas = document.getElementById('logic');
 const ctx = canvas.getContext('2d');
 
-canvas.width = 300;
-canvas.height = 200;
+// draw at the screen's pixel density so it stays sharp; CSS scales it to fit the card
+const WIDTH = 300;
+const HEIGHT = 200;
+const dpr = window.devicePixelRatio || 1;
+canvas.width = WIDTH * dpr;
+canvas.height = HEIGHT * dpr;
+canvas.style.width = WIDTH + 'px';
+canvas.style.height = 'auto';
+ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-setLogicUpdateCallback(updateLogic);
-
-let gates = [];
-let connections = [];
-
-// Create static gates
 const inputA = new InputNode();
-inputA.setPosition(10, 25);
+inputA.setPosition(20, 30);
 
-const inputB = new InputNode();
-inputB.setPosition(10, 125);
+const inputB = new InputNode(true);
+inputB.setPosition(20, 130);
 
 const xorGate = new Xor();
-xorGate.setPosition(125, 75);
+xorGate.setPosition(125, 80);
 
 const output = new OutputNode();
-output.setPosition(225, 75);
+output.setPosition(220, 80);
 
-// Wire up the gates
-xorGate.inA = inputA;
-xorGate.inB = inputB;
-output.inA = xorGate;
+xorGate.inputs = [inputA, inputB];
+output.inputs[0] = xorGate;
 
-// Track connections (for drawing wires)
-connections.push(
-  { from: inputA, to: xorGate, inputIndex: 0 },
-  { from: inputB, to: xorGate, inputIndex: 1 },
-  { from: xorGate, to: output, inputIndex: 0 }
-);
+const gates = [inputA, inputB, xorGate, output];
 
-// Add to gate array for rendering
-gates.push(inputA, inputB, xorGate, output);
+function render() {
+    simulate(gates);
+    ctx.clearRect(0, 0, WIDTH, HEIGHT);
+    drawCircuit(ctx, gates);
+}
 
-// Update logic and draw
-updateLogic();
+// pointer position in drawing coordinates, even when the card shrinks the canvas
+function toCanvas(e) {
+    const rect = canvas.getBoundingClientRect();
+    return {
+        x: (e.clientX - rect.left) * (WIDTH / rect.width),
+        y: (e.clientY - rect.top) * (HEIGHT / rect.height),
+    };
+}
 
-// Event listener to toggle input nodes
+function inputAt(e) {
+    const { x, y } = toCanvas(e);
+    return gates.find(g => g instanceof InputNode && g.isInside(x, y));
+}
+
 canvas.addEventListener('pointerup', (e) => {
-  const rect = canvas.getBoundingClientRect();
-  const x = e.clientX - rect.left;
-  const y = e.clientY - rect.top;
-
-  for (let gate of gates) {
-    if (gate instanceof InputNode && gate.isInside(x, y)) {
-      gate.toggle();
-      updateLogic();
-      return;
+    const input = inputAt(e);
+    if (input) {
+        input.toggle();
+        render();
     }
-  }
 });
 
-// Redraw everything
-function drawAll() {
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
+canvas.addEventListener('pointermove', (e) => {
+    canvas.style.cursor = inputAt(e) ? 'pointer' : 'default';
+});
 
-  // Draw wires
-  connections.forEach(conn => {
-    let fromX = conn.from instanceof OutputNode ? conn.from.x : conn.from.x + 60;
-    let fromY = conn.from.y + 20;
-
-    let toX = conn.to.x;
-    let toY = conn.to instanceof OutputNode
-      ? conn.to.y + 20
-      : conn.inputIndex === 0 ? conn.to.y + 10 : conn.to.y + 30;
-
-    ctx.beginPath();
-    ctx.moveTo(fromX, fromY);
-    ctx.lineTo(toX, toY);
-    ctx.strokeStyle = conn.from.output ? 'darkgreen' : 'darkred';
-    ctx.stroke();
-  });
-
-  // Draw gates
-  ctx.strokeStyle = 'black';
-  gates.forEach(g => g.draw(ctx));
-}
-
-// Run logic and draw
-function updateLogic() {
-  for (let i = 0; i < 3; i++) {
-    for (let gate of gates) {
-      if (gate instanceof InputNode) continue;
-      gate.output;
-    }
-  }
-  drawAll();
-}
+render();
+document.fonts?.ready.then(render);

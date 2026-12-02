@@ -1,273 +1,313 @@
-// import logic gates
-import { And, Or, Xor, NAnd, NOr, XNor, InputNode, OutputNode, setLogicUpdateCallback } from './gates.js';
+// Logic gate simulator: place gates, wire them up, and flip inputs.
+//
+// Mouse and touch:
+//   - drag a gate to move it; click an INPUT to flip it
+//   - drag from an output pin to an input pin to wire them
+//     (or click the output pin, then click the input pin)
+//   - drag a wire off an input pin to remove it
+//   - drop a gate on the side panel, right-click it, or press Delete over it to remove it
+import { GATE_TYPES, InputNode, simulate, drawCircuit, drawWire } from './gates.js';
 
-// Get the canvas and context
 const canvas = document.getElementById('canvas');
 const ctx = canvas.getContext('2d');
-
-// initialize components and variables
-setLogicUpdateCallback(updateLogic);
-const toggleTab = document.getElementById('toggleTab');
 const controlWrapper = document.getElementById('controlWrapper');
-const gateButtons = document.querySelectorAll('.gateButton');
-const dragThreshold = 5;
-const connections = [];
-let controlsVisible = true;
-let selectedGate = null;
-let cursorX = 0;
-let cursorY = 0;
-let offsetX = 0;
-let offsetY = 0;
-let gates = [];
-let dragStart = null;
-let dragMoved = false;
-let selectedOutputGate = null;
+const controls = document.getElementById('controls');
+const toggleTab = document.getElementById('toggleTab');
+const statusEl = document.getElementById('status');
 
-// Keep the canvas size responsive
+const SAVE_KEY = 'logicCircuit_v1';
+const DRAG_THRESHOLD = 5;
+
+let gates = loadCircuit();
+let drag = null;    // { gate, offsetX, offsetY, startX, startY, moved }
+let wire = null;    // { from, startX, startY, sticky, pickedUp } while drawing a wire
+let hover = null;   // pin under the pointer: { gate, kind: 'in' | 'out', index }
+let cursor = { x: 0, y: 0 };
+let spawnCount = 0;
+let controlsVisible = true;
+
+// ---------- Canvas size (sharp on high-DPI screens) ----------
 function resizeCanvas() {
-    canvas.width = window.innerWidth;
-    canvas.height = window.innerHeight;
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = Math.round(window.innerWidth * dpr);
+    canvas.height = Math.round(window.innerHeight * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    draw();
 }
 
 window.addEventListener('resize', resizeCanvas);
-resizeCanvas();
 
-// event handler for the toggle tab
+// ---------- Side panel ----------
 toggleTab.addEventListener('click', () => {
-  controlsVisible = !controlsVisible;
-
-  if (controlsVisible) {
-    controlWrapper.style.transform = 'translateX(0)';
-    toggleTab.textContent = '↓';
-  } else {
-    controlWrapper.style.transform = 'translateX(-88%)';
-    toggleTab.textContent = '↑';
-  }
+    controlsVisible = !controlsVisible;
+    controlWrapper.style.transform = controlsVisible ? 'translateX(0)' : 'translateX(calc(-100% + 2rem))';
+    toggleTab.textContent = controlsVisible ? '↓' : '↑';
 });
 
-// Add event listeners to gate buttons
-gateButtons.forEach(button => {
-    button.addEventListener('click', () => {
-        const type = button.dataset.type;
-        let gate;
-
-        switch (type) {
-            case 'AND': gate = new And(); break;
-            case 'OR': gate = new Or(); break;
-            case 'XOR': gate = new Xor(); break;
-            case 'NAND': gate = new NAnd(); break;
-            case 'NOR': gate = new NOr(); break;
-            case 'XNOR': gate = new XNor(); break;
-            case 'INPUT': gate = new InputNode(); break;
-            case 'OUTPUT': gate = new OutputNode(); break;
-        }
-
-        if (gate) {
-            gate.setPosition(200, 100); // Spawn at default position
-            gates.push(gate);
-            drawAll();
-        }
-    });
+document.querySelectorAll('.gateButton').forEach(button => {
+    button.addEventListener('click', () => addGate(button.dataset.type));
 });
 
-// Add pointer events for dragging gates
-canvas.addEventListener('pointerdown', onPointerDown);
-canvas.addEventListener('pointermove', onPointerMove);
-canvas.addEventListener('pointerup', onPointerUp);
-
-function onPointerDown(e) {
-    const x = e.clientX;
-    const y = e.clientY;
-
-    //Output pin selection
-    for (let gate of gates) {
-        if (isNearOutput(gate, x, y)) {
-            selectedOutputGate = gate;
-            return; // Prevent dragging
-        }
+document.getElementById('clearButton').addEventListener('click', () => {
+    if (gates.length && confirm('Remove every gate and wire?')) {
+        gates = [];
+        spawnCount = 0;
+        changed();
     }
+});
 
-    //Input pin selection
-    for (let gate of gates) {
-        if (isNearInput(gate, x, y)) {
-            // Handled in pointerup — don't drag
-            return;
-        }
-    }
+// New gates appear just right of the panel, each a little lower and to the
+// right of the last so they don't stack on top of each other.
+function addGate(type) {
+    const GateClass = GATE_TYPES[type];
+    if (!GateClass) return;
 
-    // Gate dragging
+    const gate = new GateClass();
+    const panel = controlWrapper.getBoundingClientRect();
+    const step = (spawnCount++ % 8) * 26;
+    // beside the panel, or below it on narrow screens where there's no room beside it
+    const besidePanel = Math.max(panel.right, 0) + 40 + 8 * 26 + 60 < window.innerWidth;
+    const x = besidePanel ? Math.max(panel.right, 0) + 40 + step : 30 + step;
+    const y = besidePanel ? 40 + step : panel.bottom + 30 + step;
+    gate.setPosition(clamp(x, 0, window.innerWidth - 70), clamp(y, 0, window.innerHeight - 50));
+    gates.push(gate);
+    changed();
+}
+
+// ---------- Hit testing ----------
+function pinAt(x, y, radius) {
     for (let i = gates.length - 1; i >= 0; i--) {
-        if (gates[i].isInside(x, y)) {
-            selectedGate = gates[i];
-            offsetX = x - selectedGate.x;
-            offsetY = y - selectedGate.y;
-            dragStart = { x, y };
-            dragMoved = false;
-            break;
+        const gate = gates[i];
+        if (gate.hasOutput) {
+            const p = gate.getOutputPosition();
+            if (Math.hypot(p.x - x, p.y - y) < radius) return { gate, kind: 'out', index: 0 };
+        }
+        for (let k = 0; k < gate.inputCount; k++) {
+            const p = gate.getInputPosition(k);
+            if (Math.hypot(p.x - x, p.y - y) < radius) return { gate, kind: 'in', index: k };
         }
     }
-}
-
-function onPointerMove(e) {
-    cursorX = e.clientX;
-    cursorY = e.clientY;
-
-    if (selectedGate) {
-        const dx = e.clientX - dragStart.x;
-        const dy = e.clientY - dragStart.y;
-
-        if (Math.abs(dx) > dragThreshold || Math.abs(dy) > dragThreshold) {
-            dragMoved = true;
-        }
-
-        selectedGate.setPosition(e.clientX - offsetX, e.clientY - offsetY);
-        drawAll();
-        return;
-    }
-
-    // Redraw with preview wire if in wiring mode
-    if (selectedOutputGate) {
-        drawAll();
-    }
-}
-
-
-function onPointerUp(e) {
-    const x = e.clientX;
-    const y = e.clientY;
-
-    for (let gate of gates) {
-        if (gate instanceof InputNode && !dragMoved && gate.isInside(x, y)) {
-            gate.toggle();
-            drawAll();
-            selectedGate = null;
-            return;
-        }
-
-        if (isNearOutput(gate, x, y)) {
-            selectedOutputGate = gate;
-            console.log('Selected output from', gate.constructor.name);
-            return;
-        }
-
-        const inputHit = isNearInput(gate, x, y);
-        if (selectedOutputGate && inputHit) {
-            const { inputIndex } = inputHit;
-
-            // Disallow setting inB on OutputNode
-            if (inputIndex > 0 && gate instanceof OutputNode) {
-                console.warn('OutputNode only has one input');
-                return;
-            }
-
-            // Make connection
-            connections.push({
-                from: selectedOutputGate,
-                to: gate,
-                inputIndex
-            });
-
-            if (inputIndex === 0) gate.inA = selectedOutputGate;
-            else gate.inB = selectedOutputGate;
-
-            selectedOutputGate = null;
-            updateLogic();
-            return;
-        }
-    }
-
-    selectedOutputGate = null;
-    selectedGate = null;
-}
-
-// function to draw all gates and connections
-function drawAll() {
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-    // Draw wires
-    connections.forEach(conn => {
-        let fromX, fromY;
-
-        if (conn.from instanceof OutputNode) {
-            // Output is on the left side
-            fromX = conn.from.x;
-            fromY = conn.from.y + 20;
-        } else {
-            // Default output is right-center
-            fromX = conn.from.x + 60;
-            fromY = conn.from.y + 20;
-        }
-
-        let toX, toY;
-        if (conn.to instanceof OutputNode) {
-            toX = conn.to.x;
-            toY = conn.to.y + 20;
-        } else {
-            toX = conn.to.x;
-            toY = conn.to.y + (conn.inputIndex === 0 ? 10 : 30);
-        }
-
-        ctx.beginPath();
-        ctx.moveTo(fromX, fromY);
-        ctx.lineTo(toX, toY);
-        ctx.strokeStyle = conn.from.output ? 'darkgreen' : 'darkred';
-        ctx.stroke();
-    });
-
-    // Draw gates
-    ctx.strokeStyle = 'black';
-    gates.forEach(g => g.draw(ctx));
-
-    // draw wire preview if a wire is being currently dragged
-    if (selectedOutputGate) {
-        const { x: fromX, y: fromY } = selectedOutputGate.getOutputPosition();
-
-        ctx.beginPath();
-        ctx.moveTo(fromX, fromY);
-        ctx.lineTo(cursorX, cursorY);
-        ctx.strokeStyle = selectedOutputGate.output ? 'darkgreen' : 'darkred';
-        ctx.setLineDash([5, 5]);
-        ctx.stroke();
-        ctx.setLineDash([]);
-    }
-}
-
-// function to check if a point is near the output of a gate
-function isNearOutput(gate, x, y) {
-    const outX = gate.x + 60;
-    const outY = gate.y + 20;
-    return Math.hypot(outX - x, outY - y) < 8;
-}
-
-// function to check if a point is near the input of a gate
-function isNearInput(gate, x, y) {
-    // Special case for OutputNode
-    if (gate instanceof OutputNode) {
-        const input = { x: gate.x, y: gate.y + 20 };
-        if (Math.hypot(input.x - x, input.y - y) < 8) {
-            return { inputIndex: 0 };
-        }
-        return null;
-    }
-
-    // Regular 2-input gates
-    const inA = { x: gate.x, y: gate.y + 10 };
-    const inB = { x: gate.x, y: gate.y + 30 };
-
-    if (Math.hypot(inA.x - x, inA.y - y) < 8) return { inputIndex: 0 };
-    if (Math.hypot(inB.x - x, inB.y - y) < 8) return { inputIndex: 1 };
     return null;
 }
 
-// Function to update logic gates and redraw
-function updateLogic() {
-    for (let i = 0; i < gates.length; i++) {
-        for (let gate of gates) {
-            // Skip InputNodes
-            if (gate instanceof InputNode) continue;
-            gate.output; 
-        }
+function gateAt(x, y) {
+    for (let i = gates.length - 1; i >= 0; i--) {
+        if (gates[i].isInside(x, y)) return gates[i];
+    }
+    return null;
+}
+
+function hitRadius(e) {
+    return e.pointerType === 'touch' ? 18 : 10;
+}
+
+function overPanel(x, y) {
+    const r = controls.getBoundingClientRect();
+    return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+}
+
+// ---------- Editing ----------
+function connect(from, to, index) {
+    to.inputs[index] = from; // replaces any wire already on that pin
+}
+
+function removeGate(gate) {
+    gates = gates.filter(g => g !== gate);
+    for (const g of gates) {
+        g.inputs = g.inputs.map(source => (source === gate ? null : source));
+    }
+}
+
+// ---------- Pointer input ----------
+canvas.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return; // right-click is handled by contextmenu
+    const x = e.clientX;
+    const y = e.clientY;
+    cursor = { x, y };
+    const pin = pinAt(x, y, hitRadius(e));
+
+    // finishing a click-click wire
+    if (wire && wire.sticky) {
+        if (pin && pin.kind === 'in') connect(wire.from, pin.gate, pin.index);
+        wire = null;
+        changed();
+        return;
     }
 
-    drawAll();
+    if (pin && pin.kind === 'out') {
+        wire = { from: pin.gate, startX: x, startY: y, sticky: false, pickedUp: false };
+    } else if (pin && pin.kind === 'in' && pin.gate.inputs[pin.index]) {
+        // pick the wire up off this input; drop it on another input or let go to delete it
+        wire = { from: pin.gate.inputs[pin.index], startX: x, startY: y, sticky: false, pickedUp: true };
+        pin.gate.inputs[pin.index] = null;
+        simulate(gates);
+    } else {
+        const gate = gateAt(x, y);
+        if (!gate) return;
+        // bring it to the front
+        gates = gates.filter(g => g !== gate);
+        gates.push(gate);
+        drag = { gate, offsetX: x - gate.x, offsetY: y - gate.y, startX: x, startY: y, moved: false };
+    }
+
+    try { canvas.setPointerCapture(e.pointerId); } catch { /* synthetic events */ }
+    draw();
+});
+
+canvas.addEventListener('pointermove', (e) => {
+    const x = e.clientX;
+    const y = e.clientY;
+    cursor = { x, y };
+
+    if (drag) {
+        if (!drag.moved && Math.hypot(x - drag.startX, y - drag.startY) > DRAG_THRESHOLD) {
+            drag.moved = true;
+        }
+        if (drag.moved) {
+            drag.gate.setPosition(
+                clamp(x - drag.offsetX, 0, window.innerWidth - 60),
+                clamp(y - drag.offsetY, 0, window.innerHeight - 40)
+            );
+            controls.classList.toggle('trash', overPanel(x, y));
+        }
+        draw();
+        return;
+    }
+
+    const pin = pinAt(x, y, hitRadius(e));
+    hover = wire ? (pin && pin.kind === 'in' ? pin : null) : pin;
+
+    if (hover) canvas.style.cursor = 'crosshair';
+    else if (wire) canvas.style.cursor = 'crosshair';
+    else {
+        const gate = gateAt(x, y);
+        canvas.style.cursor = gate ? (gate instanceof InputNode ? 'pointer' : 'grab') : 'default';
+    }
+    draw();
+});
+
+canvas.addEventListener('pointerup', (e) => {
+    const x = e.clientX;
+    const y = e.clientY;
+
+    if (wire) {
+        const pin = pinAt(x, y, hitRadius(e));
+        if (pin && pin.kind === 'in') {
+            connect(wire.from, pin.gate, pin.index);
+            wire = null;
+        } else if (!wire.pickedUp && Math.hypot(x - wire.startX, y - wire.startY) < DRAG_THRESHOLD) {
+            wire.sticky = true; // it was a click: the next click picks the input
+        } else {
+            wire = null; // dropped on nothing: no wire
+        }
+        changed();
+        return;
+    }
+
+    if (drag) {
+        const { gate, moved } = drag;
+        drag = null;
+        controls.classList.remove('trash');
+
+        if (!moved && gate instanceof InputNode) {
+            gate.toggle();
+        } else if (moved && overPanel(x, y)) {
+            removeGate(gate);
+        }
+        changed();
+    }
+});
+
+canvas.addEventListener('pointercancel', () => {
+    drag = null;
+    wire = null;
+    controls.classList.remove('trash');
+    changed();
+});
+
+// right-click: remove the wire on an input pin, or the gate under the pointer
+canvas.addEventListener('contextmenu', (e) => {
+    e.preventDefault();
+    const pin = pinAt(e.clientX, e.clientY, 10);
+    if (pin && pin.kind === 'in' && pin.gate.inputs[pin.index]) {
+        pin.gate.inputs[pin.index] = null;
+    } else {
+        const gate = gateAt(e.clientX, e.clientY);
+        if (gate) removeGate(gate);
+    }
+    hover = null;
+    changed();
+});
+
+window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && wire) {
+        wire = null;
+        changed();
+    } else if (e.key === 'Delete' || e.key === 'Backspace') {
+        const gate = gateAt(cursor.x, cursor.y);
+        if (gate) {
+            removeGate(gate);
+            changed();
+        }
+    }
+});
+
+// ---------- Simulation, drawing and saving ----------
+function changed() {
+    const stable = simulate(gates);
+    statusEl.textContent = stable ? '' : 'This circuit never settles (it oscillates).';
+    draw();
+    saveCircuit();
 }
+
+function draw() {
+    ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+    drawCircuit(ctx, gates, hover);
+
+    if (wire) {
+        const to = hover && hover.kind === 'in' ? hover.gate.getInputPosition(hover.index) : cursor;
+        drawWire(ctx, wire.from.getOutputPosition(), to, wire.from.value, true);
+    }
+}
+
+function saveCircuit() {
+    const data = gates.map(g => ({
+        type: g.type,
+        x: Math.round(g.x),
+        y: Math.round(g.y),
+        state: g instanceof InputNode ? g.state : undefined,
+        inputs: g.inputs.map(source => (source ? gates.indexOf(source) : -1)),
+    }));
+    try {
+        localStorage.setItem(SAVE_KEY, JSON.stringify(data));
+    } catch { /* storage unavailable */ }
+}
+
+function loadCircuit() {
+    try {
+        const data = JSON.parse(localStorage.getItem(SAVE_KEY) || '[]');
+        const loaded = data.map(d => {
+            const GateClass = GATE_TYPES[d.type];
+            const gate = GateClass === InputNode ? new InputNode(!!d.state) : new GateClass();
+            gate.setPosition(d.x, d.y);
+            return gate;
+        });
+        data.forEach((d, i) => {
+            d.inputs.forEach((source, k) => {
+                if (source >= 0 && loaded[source]) loaded[i].inputs[k] = loaded[source];
+            });
+        });
+        return loaded;
+    } catch {
+        return [];
+    }
+}
+
+function clamp(value, min, max) {
+    return Math.max(min, Math.min(max, value));
+}
+
+resizeCanvas();
+changed();
+// redraw once the web font has loaded so the gate labels use it
+document.fonts?.ready.then(draw);

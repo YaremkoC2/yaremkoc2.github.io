@@ -16,10 +16,11 @@ const BALLS = {
 const BALL_ORDER = ["pokeball", "greatball", "ultraball", "masterball"];
 
 const UPGRADES = {
-    auto:  { name: "Auto-thrower", desc: "Throws Poké Balls faster", base: 50,   growth: 1.6, max: 25 },
-    maker: { name: "Ball maker",   desc: "Makes Poké Balls faster", base: 40,   growth: 1.6, max: 25 },
+    // auto and maker max out where their interval reaches the 1s floor
+    auto:  { name: "Auto-thrower", desc: "Throws Poké Balls faster", base: 75,   growth: 1.8, max: 20 },
+    maker: { name: "Ball maker",   desc: "Makes Poké Balls faster", base: 60,   growth: 1.8, max: 22 },
     ring:  { name: "Steady hand",  desc: "Wider timing window",     base: 150,  growth: 1.8, max: 5 },
-    lure:  { name: "Lure",         desc: "Rarer Pokémon spawn more", base: 500,  growth: 1.9, max: 10 },
+    lure:  { name: "Lure",         desc: "Rarer Pokémon spawn more", base: 1000, growth: 2.2, max: 10 },
     charm: { name: "Shiny charm",  desc: "Better shiny odds",       base: 2000, growth: 2.5, max: 5 },
 };
 
@@ -37,8 +38,12 @@ const OFFLINE_CAP = 8 * 3600 * 1000;
 const BASE_SHINY_ODDS = 4096;
 
 // ---- Derived values ----
-const autoInterval = () => Math.max(500, 8000 * Math.pow(0.85, state.upgrades.auto));
-const makerInterval = () => Math.max(500, 10000 * Math.pow(0.85, state.upgrades.maker));
+const autoInterval = () => Math.max(1000, 8000 * Math.pow(0.9, state.upgrades.auto));
+const makerInterval = () => Math.max(1000, 10000 * Math.pow(0.9, state.upgrades.maker));
+// XP to go from `level` to the next. Grows faster than the XP per catch does, so
+// later levels take hours. Rough targets with the auto-thrower and occasional
+// check-ins: level 6 in ~2h, level 11 in ~10h, every Pokémon (level 16) in ~30h.
+const xpToNext = level => Math.round(80 * Math.pow(level, 2.5));
 const shinyOdds = () => Math.round(BASE_SHINY_ODDS / (1 + state.upgrades.charm * 0.5));
 const upgradeCost = key => Math.round(UPGRADES[key].base * Math.pow(UPGRADES[key].growth, state.upgrades[key]));
 
@@ -62,7 +67,7 @@ const xpFor = rate => Math.round(5 + (255 - rate) / 4);
 function freshState() {
     return {
         money: 100,
-        level: 1, xp: 0, xpNeeded: 100,
+        level: 1, xp: 0, xpNeeded: xpToNext(1),
         balls: { pokeball: 15, greatball: 0, ultraball: 0, masterball: 0 },
         upgrades: { auto: 0, maker: 0, ring: 0, lure: 0, charm: 0 },
         collection: {},      // id -> { count, shiny }
@@ -105,6 +110,11 @@ function load() {
             stats: { ...base.stats, ...saved.stats },
             collection: saved.collection || {},
         };
+        // older saves used a gentler curve: keep the level, use the new requirement,
+        // and don't let upgrades sit above the new maximums
+        state.xpNeeded = xpToNext(state.level);
+        state.xp = Math.min(state.xp, state.xpNeeded - 1);
+        for (const key in UPGRADES) state.upgrades[key] = Math.min(state.upgrades[key], UPGRADES[key].max);
         return true;
     } catch (e) {
         return false;
@@ -270,7 +280,7 @@ function gainXP(amount, quiet) {
     while (state.xp >= state.xpNeeded) {
         state.xp -= state.xpNeeded;
         state.level++;
-        state.xpNeeded = Math.floor(state.xpNeeded * 1.25);
+        state.xpNeeded = xpToNext(state.level);
         if (!quiet) {
             const min = minCaptureRate(state.level);
             const unlocked = min < minCaptureRate(state.level - 1);

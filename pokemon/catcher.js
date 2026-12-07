@@ -591,7 +591,9 @@ function renderCollection() {
     const list = query
         ? pokemonList.filter(p => matchesSearch(p, query))
         : Object.keys(state.collection).map(id => byId[id]).filter(Boolean);
-    list.sort((a, b) => a.id - b.id);
+    // shinies first, then by Pokédex number
+    const isShiny = p => !!state.collection[p.id]?.shiny;
+    list.sort((a, b) => (isShiny(b) - isShiny(a)) || (a.id - b.id));
 
     const frag = document.createDocumentFragment();
     let missingShown = 0, missingHidden = 0, caughtMatches = 0;

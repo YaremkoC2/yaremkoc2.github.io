@@ -600,23 +600,24 @@ function renderCollection() {
     for (const p of list) {
         const c = state.collection[p.id];
         const li = document.createElement("li");
+        li.dataset.id = p.id;
+        li.tabIndex = 0; // focusable, so the stats card also works from the keyboard
         if (c) {
             caughtMatches++;
-            li.title = `#${p.id} ${prettyName(p.name)} — caught ${c.count}`;
+            li.setAttribute("aria-label", `#${p.id} ${prettyName(p.name)}, caught ${c.count}`);
             li.innerHTML = `<img src="${c.shiny ? p.shiny : p.sprite}" alt="" loading="lazy"><span>×${c.count}</span>${c.shiny ? '<i>✨</i>' : ""}`;
         } else {
             if (missingShown >= MAX_MISSING_SHOWN) { missingHidden++; continue; }
             missingShown++;
-            const level = levelFor(p.captureRate);
             li.className = "missing";
-            li.title = `#${p.id} ${prettyName(p.name)} — not caught yet · ` +
-                (level <= state.level ? "can appear now" : `appears from level ${level}`);
+            li.setAttribute("aria-label", `#${p.id} ${prettyName(p.name)}, not caught yet`);
             li.innerHTML = `<img src="${p.sprite}" alt="" loading="lazy"><span>#${p.id}</span>`;
         }
         frag.appendChild(li);
     }
     el.innerHTML = "";
     el.appendChild(frag);
+    refreshDexTip();
 
     if (!query) {
         result.textContent = "";
@@ -625,10 +626,111 @@ function renderCollection() {
     } else {
         const missing = list.length - caughtMatches;
         result.textContent = `${list.length} match${list.length === 1 ? "" : "es"} · ${caughtMatches} caught` +
-            (missing ? ` · ${missing} not yet (shown faded, hover for details)` : "") +
+            (missing ? ` · ${missing} not yet (shown faded)` : "") +
             (missingHidden ? ` · ${missingHidden} more not shown, try a longer search` : "");
     }
     document.getElementById("dex-count").textContent = caughtCount;
+}
+
+// ===================== Collection stats card =====================
+// Hover, focus or tap a collection tile to see its stats.
+let tipId = null;
+
+// Chance that the next encounter is this Pokémon at your current level and Lure
+function encounterChance(p) {
+    const { list, total } = getPool();
+    if (!list.includes(p)) return 0;
+    return Math.pow(p.captureRate / 255, rarityExponent(state.level)) / total;
+}
+
+function rarityLabel(rate) {
+    if (rate <= RARE_RATE) return "Rare";
+    if (rate < 150) return "Uncommon";
+    return "Common";
+}
+
+function formatChance(ch) {
+    if (ch <= 0) return "—";
+    const oneIn = 1 / ch;
+    const pct = ch * 100;
+    return `${pct >= 1 ? pct.toFixed(1) : pct.toPrecision(2)}% (1 in ${oneIn < 10 ? oneIn.toFixed(1) : Math.round(oneIn).toLocaleString()})`;
+}
+
+function dexTipHtml(p) {
+    const c = state.collection[p.id];
+    const level = levelFor(p.captureRate);
+    const enc = encounterChance(p);
+    const pct = ball => Math.round(catchChance(p.captureRate, ball, MANUAL_BONUS) * 100) + "%";
+    const rows = [
+        ["Caught", c ? `×${c.count}${c.shiny ? " · ✨ shiny" : ""}` : "Not yet"],
+        ["Catch rate", `${p.captureRate} · ${rarityLabel(p.captureRate)}`],
+        ["Appears", level <= state.level
+            ? `${formatChance(enc)} of encounters`
+            : `From level ${level} (you're ${state.level})`],
+        ["Catch chance", `Poké ${pct("pokeball")} · Great ${pct("greatball")} · Ultra ${pct("ultraball")}`],
+        ["Reward", `$${moneyFor(p.captureRate)} · ${xpFor(p.captureRate)} XP (×10 if shiny)`],
+        ["Stays for", `${(p.captureRate <= RARE_RATE ? LIFETIME_RARE : LIFETIME_COMMON) / 1000}s`],
+    ];
+    // shiny art if you've caught a shiny; a silhouette if you haven't caught it at all
+    const sprite = c?.shiny ? p.shiny : p.sprite;
+    return `<div class="tip-head${c ? "" : " missing"}">` +
+        `<span class="tip-sprite"><img src="${sprite}" alt=""></span>` +
+        `<b class="tip-name">#${p.id} ${prettyName(p.name)}${c?.shiny ? " ✨" : ""}</b></div>` +
+        `<dl>${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("")}</dl>` +
+        `<small>Catch chance is for hand throws before the timing bonus. Shiny odds: 1 in ${shinyOdds().toLocaleString()}.</small>`;
+}
+
+function showDexTip(li) {
+    const p = byId[li.dataset.id];
+    if (!p) return;
+    tipId = li.dataset.id;
+    const tip = document.getElementById("dex-tip");
+    tip.innerHTML = dexTipHtml(p);
+    tip.hidden = false;
+    placeDexTip(li);
+}
+
+// Beside the tile: to the left if there's room (the collection is the right
+// column), otherwise to the right, otherwise below; always kept on screen.
+function placeDexTip(li) {
+    const tip = document.getElementById("dex-tip");
+    const r = li.getBoundingClientRect();
+    const w = tip.offsetWidth, h = tip.offsetHeight, gap = 8;
+    let x = r.left - w - gap;
+    let y = r.top;
+    if (x < gap) x = r.right + gap;
+    if (x + w > innerWidth - gap) { x = r.left + r.width / 2 - w / 2; y = r.bottom + gap; }
+    x = Math.max(gap, Math.min(x, innerWidth - w - gap));
+    y = Math.max(gap, Math.min(y, innerHeight - h - gap));
+    tip.style.left = x + "px";
+    tip.style.top = y + "px";
+}
+
+function hideDexTip() {
+    tipId = null;
+    document.getElementById("dex-tip").hidden = true;
+}
+
+// The collection redraws after every catch; keep an open card on its tile.
+function refreshDexTip() {
+    if (tipId == null) return;
+    const li = document.querySelector(`#collection li[data-id="${tipId}"]`);
+    if (li) showDexTip(li); else hideDexTip();
+}
+
+function setupDexTip() {
+    const el = document.getElementById("collection");
+    const tileFrom = e => e.target.closest("#collection li");
+    el.addEventListener("mouseover", e => { const li = tileFrom(e); if (li) showDexTip(li); });
+    el.addEventListener("mouseleave", hideDexTip);
+    el.addEventListener("focusin", e => { const li = tileFrom(e); if (li) showDexTip(li); });
+    el.addEventListener("focusout", hideDexTip);
+    // taps on touch screens: tap a tile to show its card, tap elsewhere to close
+    el.addEventListener("click", e => { const li = tileFrom(e); if (li) showDexTip(li); });
+    document.addEventListener("click", e => { if (!e.target.closest("#collection li")) hideDexTip(); });
+    el.addEventListener("scroll", hideDexTip);
+    window.addEventListener("scroll", hideDexTip, { passive: true });
+    document.addEventListener("keydown", e => { if (e.key === "Escape") hideDexTip(); });
 }
 
 function renderAll() {
@@ -662,6 +764,7 @@ async function init() {
     document.getElementById("auto-toggle").addEventListener("change", e => { state.autoOn = e.target.checked; });
     document.getElementById("reset-btn").addEventListener("click", resetGame);
     document.getElementById("dex-search").addEventListener("input", renderCollection);
+    setupDexTip();
     document.getElementById("offline-close").addEventListener("click", () => {
         document.getElementById("offline-modal").hidden = true;
     });

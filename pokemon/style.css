@@ -234,6 +234,46 @@ kbd { background: #eee; border: 1px solid #ccc; border-radius: 3px; padding: 0 4
 .dex-result { margin: 0 0 8px; color: var(--muted); font-size: 0.75rem; }
 .dex-result:empty { display: none; }
 
+#collection li { cursor: default; }
+#collection li:hover,
+#collection li:focus-visible { outline: 2px solid var(--blue); outline-offset: -1px; }
+
+/* stats card shown when hovering, focusing or tapping a collection tile */
+.dex-tip {
+  position: fixed;
+  z-index: 20;
+  width: min(290px, calc(100vw - 16px));
+  padding: 10px 12px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.16);
+  font-size: 0.75rem;
+  line-height: 1.4;
+  pointer-events: none;
+}
+.dex-tip[hidden] { display: none; }
+.dex-tip .tip-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: -4px 0 6px -4px;
+}
+.dex-tip .tip-sprite {
+  flex: none;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #eef5fb 55%, transparent 70%);
+}
+.dex-tip .tip-sprite img { width: 64px; height: 64px; display: block; image-rendering: pixelated; }
+.dex-tip .tip-head.missing img { filter: brightness(0); opacity: 0.25; }
+.dex-tip .tip-name { font-size: 0.9rem; color: var(--blue); }
+.dex-tip dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; margin: 0 0 6px; }
+.dex-tip dt { color: var(--muted); white-space: nowrap; }
+.dex-tip dd { margin: 0; }
+.dex-tip small { display: block; font-size: 0.68rem; }
+
 /* ---------- Modal ---------- */
 .modal {
   position: fixed; inset: 0;

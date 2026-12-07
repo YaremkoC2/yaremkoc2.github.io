@@ -154,14 +154,16 @@ main > h3 {
     font-weight: 700;
 }
 
-main > h3::after {
-    content: "";
-    display: block;
-    width: 48px;
-    height: 4px;
-    margin-top: 0.9rem;
-    border-radius: 2px;
-    background: var(--brand-gradient);
+/* brand gradient fills the title text itself (falls back to ink if clipping isn't supported) */
+@supports ((-webkit-background-clip: text) or (background-clip: text)) {
+    main > h3 {
+        width: fit-content;
+        padding-bottom: 0.08em;   /* keeps descenders inside the gradient */
+        background: linear-gradient(90deg, var(--accent), var(--accent-2));
+        -webkit-background-clip: text;
+        background-clip: text;
+        color: transparent;
+    }
 }
 
 /* ---------- Cards ---------- */
@@ -182,7 +184,8 @@ main > h3::after {
 /* first About paragraph reads as an intro */
 .about p.about-box:first-of-type {
     font-size: 1.125rem;
-    border-left: 4px solid var(--accent);
+    background: linear-gradient(135deg, var(--tint), #ECFEFF);
+    border-color: #C7D2FE;
 }
 
 /* "Get in touch" card at the end of About */

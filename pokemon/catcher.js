@@ -562,23 +562,71 @@ function renderShop() {
     }
 }
 
+// First level at which a Pokémon with this catch rate can appear
+function levelFor(rate) {
+    let level = 1;
+    while (minCaptureRate(level) > rate) level++;
+    return level;
+}
+
+// Does a Pokémon match the search text? Numbers match the Pokédex number
+// ("25" or "#25"); anything else matches part of the name.
+function matchesSearch(p, query) {
+    const num = query.match(/^#?(\d+)$/);
+    if (num) return p.id === Number(num[1]);
+    return p.name.replace(/-/g, " ").includes(query);
+}
+
+const MAX_MISSING_SHOWN = 120;
+
 function renderCollection() {
     collectionDirty = false;
     const el = document.getElementById("collection");
-    const ids = Object.keys(state.collection).map(Number).sort((a, b) => a - b);
+    const result = document.getElementById("dex-result");
+    const query = document.getElementById("dex-search").value.trim().toLowerCase().replace(/-/g, " ");
+    const caughtCount = Object.keys(state.collection).length;
+
+    // No search: every Pokémon you've caught. Searching: every match in the
+    // whole Pokédex, with the ones you haven't caught shown as silhouettes.
+    const list = query
+        ? pokemonList.filter(p => matchesSearch(p, query))
+        : Object.keys(state.collection).map(id => byId[id]).filter(Boolean);
+    list.sort((a, b) => a.id - b.id);
+
     const frag = document.createDocumentFragment();
-    for (const id of ids) {
-        const p = byId[id];
-        if (!p) continue;
-        const c = state.collection[id];
+    let missingShown = 0, missingHidden = 0, caughtMatches = 0;
+    for (const p of list) {
+        const c = state.collection[p.id];
         const li = document.createElement("li");
-        li.title = `#${id} ${prettyName(p.name)} — caught ${c.count}`;
-        li.innerHTML = `<img src="${c.shiny ? p.shiny : p.sprite}" alt="" loading="lazy"><span>×${c.count}</span>${c.shiny ? '<i>✨</i>' : ""}`;
+        if (c) {
+            caughtMatches++;
+            li.title = `#${p.id} ${prettyName(p.name)} — caught ${c.count}`;
+            li.innerHTML = `<img src="${c.shiny ? p.shiny : p.sprite}" alt="" loading="lazy"><span>×${c.count}</span>${c.shiny ? '<i>✨</i>' : ""}`;
+        } else {
+            if (missingShown >= MAX_MISSING_SHOWN) { missingHidden++; continue; }
+            missingShown++;
+            const level = levelFor(p.captureRate);
+            li.className = "missing";
+            li.title = `#${p.id} ${prettyName(p.name)} — not caught yet · ` +
+                (level <= state.level ? "can appear now" : `appears from level ${level}`);
+            li.innerHTML = `<img src="${p.sprite}" alt="" loading="lazy"><span>#${p.id}</span>`;
+        }
         frag.appendChild(li);
     }
     el.innerHTML = "";
     el.appendChild(frag);
-    document.getElementById("dex-count").textContent = ids.length;
+
+    if (!query) {
+        result.textContent = "";
+    } else if (!list.length) {
+        result.textContent = `No Pokémon match "${query}".`;
+    } else {
+        const missing = list.length - caughtMatches;
+        result.textContent = `${list.length} match${list.length === 1 ? "" : "es"} · ${caughtMatches} caught` +
+            (missing ? ` · ${missing} not yet (shown faded, hover for details)` : "") +
+            (missingHidden ? ` · ${missingHidden} more not shown, try a longer search` : "");
+    }
+    document.getElementById("dex-count").textContent = caughtCount;
 }
 
 function renderAll() {
@@ -611,6 +659,7 @@ async function init() {
     document.getElementById("encounter").addEventListener("click", manualThrow);
     document.getElementById("auto-toggle").addEventListener("change", e => { state.autoOn = e.target.checked; });
     document.getElementById("reset-btn").addEventListener("click", resetGame);
+    document.getElementById("dex-search").addEventListener("input", renderCollection);
     document.getElementById("offline-close").addEventListener("click", () => {
         document.getElementById("offline-modal").hidden = true;
     });

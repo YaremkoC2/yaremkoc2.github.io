@@ -215,6 +215,25 @@ kbd { background: #eee; border: 1px solid #ccc; border-radius: 3px; padding: 0 4
 #collection img { width: 56px; height: 56px; image-rendering: pixelated; display: block; margin: 0 auto; }
 #collection i { position: absolute; top: 2px; right: 4px; font-style: normal; }
 
+/* search results you haven't caught yet: a faded silhouette with its number */
+#collection li.missing { background: transparent; border: 1px dashed var(--line); color: var(--muted); }
+#collection li.missing img { filter: brightness(0); opacity: 0.18; }
+
+#dex-search {
+  width: 100%;
+  margin-bottom: 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--card);
+  font: inherit;
+  font-size: 0.85rem;
+  color: var(--ink);
+}
+#dex-search:focus { outline: none; border-color: var(--blue); box-shadow: 0 0 0 3px rgba(69, 123, 157, 0.2); }
+.dex-result { margin: 0 0 8px; color: var(--muted); font-size: 0.75rem; }
+.dex-result:empty { display: none; }
+
 /* ---------- Modal ---------- */
 .modal {
   position: fixed; inset: 0;
